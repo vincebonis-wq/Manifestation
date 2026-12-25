@@ -79,25 +79,25 @@ const CONTENT = {
 
   /* Protocole EFT (tapping) — points guidés */
   eftPoints: [
-    { key: 'kc',  name: "Tranche de la main",  hint: "Point karaté, tranchant de la main" },
+    { key: 'kc',  name: "Tranche de la main",  hint: "Sur le tranchant, sous l'auriculaire" },
     { key: 'eb',  name: "Début du sourcil",    hint: "Coin interne du sourcil" },
-    { key: 'se',  name: "Coin de l'œil",       hint: "Os à côté de l'œil" },
-    { key: 'ue',  name: "Sous l'œil",          hint: "Os sous la pupille" },
+    { key: 'se',  name: "Coin de l'œil",       hint: "Sur l'os, au coin externe" },
+    { key: 'ue',  name: "Sous l'œil",          hint: "Sur l'os, sous la pupille" },
     { key: 'un',  name: "Sous le nez",         hint: "Entre nez et lèvre" },
     { key: 'ch',  name: "Menton",              hint: "Creux sous la lèvre inférieure" },
-    { key: 'cb',  name: "Clavicule",           hint: "Sous la clavicule" },
+    { key: 'cb',  name: "Clavicule",           hint: "Deux doigts sous l'os, près du centre" },
     { key: 'ua',  name: "Sous le bras",        hint: "10 cm sous l'aisselle" },
-    { key: 'th',  name: "Sommet du crâne",     hint: "Haut de la tête" },
+    { key: 'th',  name: "Sommet du crâne",     hint: "Au centre, tout en haut" },
   ],
 
   /* Croyances limitantes courantes + reframes suggérés */
   commonBlocks: [
-    { b: "Je ne suis pas assez / pas légitime.", r: "Je suis en apprentissage constant et pleinement capable de réussir." },
+    { b: "Je ne suis pas légitime.", r: "Je suis en apprentissage constant et pleinement capable de réussir." },
     { b: "L'argent est difficile à gagner.", r: "L'argent vient à moi par la valeur que je crée avec plaisir." },
     { b: "Réussir, ce n'est pas pour les gens comme moi.", r: "Je décide qui je deviens, et je choisis la réussite." },
-    { b: "Si je réussis, on va me juger / m'abandonner.", r: "Ma réussite inspire et rapproche les bonnes personnes." },
-    { b: "Je vais échouer / ce n'est pas réaliste.", r: "Chaque tentative m'enseigne ; l'échec n'existe pas, seulement des données." },
-    { b: "Je n'ai pas le temps / les moyens.", r: "Je crée le temps et les ressources pour ce qui compte vraiment." },
+    { b: "Si je réussis, on va me juger.", r: "Ma réussite inspire et rapproche les bonnes personnes." },
+    { b: "Je vais échouer.", r: "Chaque tentative m'enseigne ; l'échec n'existe pas, seulement des données." },
+    { b: "Je n'ai pas les moyens.", r: "Je crée le temps et les ressources pour ce qui compte vraiment." },
   ],
 
   /* Citations premium (rotation quotidienne) */

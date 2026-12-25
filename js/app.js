@@ -43,7 +43,10 @@ const DEFAULT = {
   teachability: null,// {learn, change, ts}  (Teachability Index · Trudeau)
   visionScale: 1,    // taille du texte de la vision, réglée par l'utilisateur (0.6–1.8)
   days: {},          // dateKey -> { rituals:{}, gratitude:[], scripting:'', action:'', m369:0, frequency:null }
-  blocks: [],        // {id, ts, belief, reframe}
+  blocks: [],        // {id, ts, belief, reframe, before, after}
+  cycles: [],        // {id, start, closed?, intention?, days:{dateKey:{m, theme, action, e, done, proof}}}
+  onboarded: false,
+  mute: false,
   createdAt: Date.now(),
   updatedAt: 0,      // horloge pour la synchro (dernier changement local)
 };
@@ -115,19 +118,12 @@ function ring(pct){
 /* ===================================================================== */
 
 const SYNC_LABEL = { off:'Local', connecting:'Connexion…', online:'Synchronisé', 'signed-out':'Non connecté', error:'Erreur sync' };
-function header(streakVal){
-  const st = window.Sync ? window.Sync.status : 'off';
+function header(){
+  const hash=location.hash.replace(/^#/,'')||'/', root=['/','/intention','/chemin'].includes(hash);
   return `<div class="topbar">
-    <div class="brand"><div class="mark">${ouroborosSVG(22)}</div><div class="name">Manifestation</div></div>
-    <div class="row" style="gap:10px">
-      <a class="sync-dot ${st}" href="#/progress" title="Synchro : ${SYNC_LABEL[st]||st}" aria-label="Synchronisation"><span class="d"></span></a>
-      <div class="streak-pill">✦ ${streakVal} ${streakVal>1?'jours':'jour'}</div>
-    </div>
-  </div>
-  <nav class="space-switch" aria-label="Changer d'espace">
-    <a href="#/" class="on" aria-current="page">✦ Manifestation</a>
-    <a href="emotion/">☾ Émotion</a>
-  </nav>`;
+    ${root?`<a class="brand" href="#/"><div class="mark">${ouroborosSVG(22)}</div><div class="name">Manifestation</div></a>`:`<a class="back" href="${hash.startsWith('/ritual/')||['/affirmations','/desires','/vision','/progress'].includes(hash)?'#/plus':'#/'}">‹ Retour</a>`}
+    <button class="menu-btn" data-menu aria-label="Menu"><span></span><span></span></button>
+  </div>`;
 }
 function paintSync(){
   const el = $('.sync-dot'); if(!el || !window.Sync) return;
@@ -136,108 +132,357 @@ function paintSync(){
   el.title = 'Synchro : ' + (SYNC_LABEL[st]||st);
 }
 
-/* -------------------------------------------------- HOME */
+/* -------------------------------------------------- CYCLE DE 21 JOURS
+   Un cycle avance quand un rituel est vécu, jamais à cause du calendrier :
+   un jour manqué ne fait rien perdre. */
+const LEN = 21;
+function cycle(){
+  let c = S.cycles[S.cycles.length-1];
+  if (!c || c.closed) { c = { id:'c'+Date.now(), start:TODAY, days:{} }; S.cycles.push(c); }
+  return c;
+}
+const peekCycle = () => { const c = S.cycles[S.cycles.length-1]; return c && !c.closed ? c : { start:TODAY, days:{} }; };
+const doneKeys  = c => Object.keys(c.days).filter(k=>c.days[k].m).sort();
+const proofsOf  = c => doneKeys(c).filter(k=>c.days[k].proof).map(k=>({ k, ...c.days[k] }));
+// n° du jour affiché : celui d'aujourd'hui s'il est vécu, sinon le prochain
+function today(){
+  const c = peekCycle(), keys = doneKeys(c), rec = c.days[TODAY] || {};
+  const n = rec.m ? keys.indexOf(TODAY)+1 : keys.length+1;
+  return { c, rec, done:keys.length, n:Math.min(n,LEN), theme:PARCOURS.days[Math.min(n,LEN)-1], over: keys.length>=LEN && !!(rec.e || !rec.m) };
+}
+const weekName = n => PARCOURS.weeks[Math.floor((n-1)/7)];
+const keyDate = k => { const [y,m,d]=k.split('-').map(Number); return new Date(y,m-1,d); };
+const shortDate = k => { const d=keyDate(k); return `${d.getDate()} ${FR_MON[d.getMonth()]}`; };
+
+// chaque ligne écrite par la personne tient sur une ligne quand c'est possible
+function wheelSize(t){
+  const long=Math.max(...t.split('\n').map(l=>l.length)), one=238/(long*.58);
+  return Math.min(22, Math.max(one>=14.5?one:0, fitSize(t,[19,17,15.5,14,13]))).toFixed(1);
+}
+/* anneau de 21 segments */
+function wheel(done, current){
+  const R=138, C=150, gap=3.2, step=360/LEN;
+  const pt = a => { const r=(a-90)*Math.PI/180; return `${(C+R*Math.cos(r)).toFixed(2)} ${(C+R*Math.sin(r)).toFixed(2)}`; };
+  return `<svg viewBox="0 0 300 300" aria-hidden="true">${Array.from({length:LEN},(_,i)=>
+    `<path class="seg ${i<done?'on':''} ${i===current?'now':''}" style="--i:${i}" d="M${pt(i*step+gap/2)} A${R} ${R} 0 0 1 ${pt((i+1)*step-gap/2)}"/>`).join('')}</svg>`;
+}
+
+/* -------------------------------------------------- AUJOURD'HUI */
 function viewHome(){
-  const st = streak();
-  const done = doneCount();
-  const pct = (done/RITUAL_IDS.length)*100;
-  const q = rot(CONTENT.quotes, daySeed);
-  const d = day();
+  const T = today(), evening = new Date().getHours() >= 17;
+  let cta, note, inner, below='';
+  const intention = S.vision
+    ? `<div class="wheel-text" style="--vmax:${wheelSize(S.vision)}px">${esc(S.vision.length>170 ? S.vision.slice(0,165).replace(/\s+\S*$/,'')+'…' : S.vision)}</div>`
+    : `<div class="wheel-text">Pose ton intention</div>`;
 
-  const rituals = CONTENT.rituals.map(r=>{
-    const on = !!d.rituals[r.id];
-    return `<a class="ritual ${on?'done':''}" href="${r.route}">
-      <div class="ico">${r.icon}</div>
-      <div class="body"><div class="t">${r.title}</div><div class="s">${r.sub}</div></div>
-      <div class="chk">✓</div>
-    </a>`;
-  }).join('');
+  if (T.over) {
+    inner = `<div class="eyebrow">Cycle accompli</div>${intention}`;
+    cta = ['book','Découvrir mon livre des preuves']; note = '21 jours vécus. Regarde le chemin parcouru.';
+  } else if (!T.rec.m) {
+    inner = `<div class="eyebrow">Jour ${T.n} sur ${LEN}</div>${intention}`;
+    cta = ['morning', T.done||S.cycles.some(x=>x.closed) ? 'Commencer mon rituel' : 'Vivre mon premier rituel']; note = `5 minutes · ${T.theme.t}`;
+  } else if (!T.rec.e) {
+    inner = `<div class="eyebrow">Jour ${T.n} · Rituel vécu</div>${intention}`;
+    cta = ['evening', evening ? 'Clore ma journée' : 'Noter une preuve']; note = evening ? '1 minute, avant de dormir' : 'Maintenant, ou ce soir';
+    below = `<div class="today-act"><div class="eyebrow">Mon action du jour</div><p>${esc(T.rec.action)}</p></div>`;
+  } else {
+    const next = PARCOURS.days[Math.min(T.n,LEN-1)];
+    inner = `<div class="eyebrow">Jour ${T.n} accompli</div>${intention}`;
+    below = `<div class="today-act center"><div class="eyebrow">Demain</div><p class="serif">${next.t}</p><span class="muted">À demain. Tu as fait ce qu'il fallait.</span></div>`;
+  }
+  app.innerHTML = `${header()}
+    <main class="today fade-in">
+      <div class="today-date">${prettyDate()}</div>
+      <button class="wheel" data-go="intention" aria-label="Relire mon intention en plein écran">${wheel(T.done, T.rec.m||T.over?-1:T.n-1)}<span class="wheel-in">${inner}</span></button>
+      ${cta?`<button class="btn btn-gold btn-block btn-main" data-go="${cta[0]}">${cta[1]}</button><div class="today-note">${note}</div>`:''}
+      ${below}
+      ${T.done||T.rec.m?`<a class="unblock" href="#/blocks"><span><b>Quelque chose te bloque ?</b><small>Libère-le en deux minutes</small></span><i>›</i></a>`:''}
+    </main>`;
+  const go = { morning:()=>S.vision?ritualMorning():tuto(1), evening:ritualEvening, book:proofBook, intention:()=>S.vision?immerse():tuto(1) };
+  $$('[data-go]').forEach(b=>b.addEventListener('click',()=>go[b.dataset.go]()));
+}
 
-  const vSize = fitSize(S.vision, [27,24,21,18,16]);
-  const vision = S.vision
-    ? `<div class="vision-text" style="--vmax:${vSize}px;--vscale:${vScale()}">${esc(S.vision)}</div>`
-    : `<div class="vision-text empty">Définis ta vision. Elle guidera chaque jour ton attention et ta réalité.</div>`;
-  const identity = S.identity
-    ? `<div class="identity-line"><span class="eyebrow" style="display:block;margin-bottom:6px">Je suis</span>${esc(S.identity)}</div>` : '';
+/* -------------------------------------------------- LECTEUR PLEIN ÉCRAN */
+let player = null;
+function openPlayer(onQuit){
+  closePlayer();
+  const el = document.createElement('div'); el.id='player'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true');
+  el.innerHTML = `<div class="pl-top"><div class="pl-steps"></div><button class="pl-x" aria-label="Quitter">✕</button></div><div class="pl-body"></div>`;
+  document.body.appendChild(el); document.body.classList.add('locked');
+  player = { el, timers:[], body:$('.pl-body',el) };
+  $('.pl-x',el).addEventListener('click',()=>{ closePlayer(); if(onQuit) onQuit(); });
+  return player;
+}
+function clearPlayer(){ if(player){ player.timers.forEach(t=>{clearTimeout(t);clearInterval(t);}); player.timers=[]; } }
+function closePlayer(){ if(!player) return; clearPlayer(); player.el.remove(); player=null; document.body.classList.remove('locked'); }
+function scene(html, step, total){
+  clearPlayer();
+  $('.pl-steps',player.el).innerHTML = Array.from({length:total},(_,i)=>`<i class="${i<step?'on':i===step?'now':''}"></i>`).join('');
+  player.body.innerHTML = `<div class="pl-scene">${html}</div>`; player.body.scrollTop=0;
+  return player.body;
+}
+const later = (f,ms) => { const t=setTimeout(f,ms); if(player) player.timers.push(t); };
 
-  const fq = CONTENT.frequency;
-  const cur = d.frequency;
-  const freqCard = `
-    <div class="card">
-      <div class="card-hd"><b>Ma fréquence, maintenant</b>${cur!=null?`<span class="gold" style="font-size:13px">${fq[cur].emoji} ${fq[cur].label.split(' ')[0]}</span>`:''}</div>
-      <div class="freq-scale" id="freq">
-        ${fq.map(f=>`<button class="freq-cell ${cur===f.i?'on':''}" data-f="${f.i}" title="${f.label}" style="--fc:${f.color}"><span class="fe">${f.emoji}</span></button>`).join('')}
-      </div>
-      <div class="freq-legend"><span>Basse</span><span class="muted">Courage = le passage vers la puissance</span><span>Haute</span></div>
-    </div>`;
+/* un son doux signale chaque nouvelle image : on peut garder les yeux fermés */
+let ac;
+function chime(f=528){
+  if (S.mute) return;
+  try {
+    ac = ac || new (window.AudioContext||window.webkitAudioContext)(); ac.resume();
+    [[1,.10],[2.01,.035],[3.02,.014]].forEach(([m,g])=>{
+      const o=ac.createOscillator(), v=ac.createGain(), t=ac.currentTime;
+      o.frequency.value=f*m; v.gain.setValueAtTime(0,t); v.gain.linearRampToValueAtTime(g,t+.03); v.gain.exponentialRampToValueAtTime(.0001,t+3.2);
+      o.connect(v).connect(ac.destination); o.start(t); o.stop(t+3.3);
+    });
+  } catch {}
+}
 
-  app.innerHTML = `
-    ${header(st)}
-    <div class="eyebrow center" style="margin-bottom:10px">${prettyDate()}</div>
+/* -------------------------------------------------- RITUEL DU MATIN */
+function ritualMorning(){
+  const T = today(), th = T.theme, N = 4;
+  openPlayer(render);
 
-    <div class="vision-hero altar fade-in">
-      <div class="altar-glyph">${ouroborosSVG(150)}</div>
-      <button class="vision-edit" data-act="editVision" aria-label="Modifier">✎</button>
-      <div class="altar-orn"><span class="l"></span><i>❖</i><span class="r"></span></div>
-      <div class="eyebrow">Ma vision</div>
-      ${vision}
-      ${identity}
-      ${S.vision?`<button class="btn-immersion" data-act="immerse">✦&nbsp; Entrer en immersion</button>`:''}
-    </div>
+  const intro = () => {
+    const b = scene(`<div class="eyebrow">Jour ${T.n} · ${weekName(T.n)}</div>
+      <h1 class="pl-title">${th.t}</h1><p class="pl-lead">${th.p}</p>
+      <button class="btn btn-gold btn-block btn-main" data-n>Entrer dans mon rituel</button>
+      <button class="pl-link" data-mute>${S.mute?'Activer les sons':'Couper les sons'}</button>`,0,N);
+    $('[data-n]',b).addEventListener('click',()=>{ chime(); voir(); });
+    $('[data-mute]',b).addEventListener('click',e=>{ S.mute=!S.mute; save(); e.target.textContent=S.mute?'Activer les sons':'Couper les sons'; chime(); });
+  };
 
-    ${desiresHomeCard()}
+  const voir = () => {
+    const seq = [
+      [0,  "Installe-toi. Suis le cercle avec ton souffle."],
+      [30, S.vision, 'big'],
+      [52, th.v],
+      [84, "Où le ressens-tu dans ton corps ? Reste avec cette sensation."],
+      [106,"Maintenant, relâche. Garde juste le calme."],
+    ], END = 122;
+    const b = scene(`<div class="eyebrow">Voir</div>
+      <div class="breath"><div class="breath-ring"></div><div class="breath-core"></div><span id="bw"></span></div>
+      <div class="pl-prompt" id="pp" aria-live="polite"></div>
+      <div class="pl-line"><i id="pl"></i></div>
+      <div class="pl-foot"><button class="pl-link" id="ppause">Pause</button><button class="pl-link" id="pskip">Passer</button></div>`,1,N);
+    let t=0, on=true, i=-1; const core=$('.breath',b);
+    const paint = () => {
+      const k = seq.filter(s=>s[0]<=t).length-1;
+      if (k!==i) { i=k; const p=$('#pp',b); p.className='pl-prompt '+(seq[k][2]||''); p.textContent=seq[k][1]; void p.offsetWidth; p.classList.add('in'); if(k) chime(k===seq.length-1?396:528); }
+      const inhale = t%10<5; core.classList.toggle('in',inhale); $('#bw',b).textContent = inhale?'Inspire':'Expire';
+      $('#pl',b).style.width=(100*t/END)+'%';
+    };
+    paint();
+    player.timers.push(setInterval(()=>{ if(!on) return; t++; if(t>=END){ chime(); affirmer(); } else paint(); },1000));
+    $('#ppause',b).addEventListener('click',e=>{ on=!on; e.target.textContent=on?'Pause':'Reprendre'; core.classList.toggle('hold',!on); });
+    $('#pskip',b).addEventListener('click',affirmer);
+  };
 
-    <div class="section-title"><h2 style="font-size:19px">Ma fréquence</h2></div>
-    ${freqCard}
+  const affirmer = () => {
+    const phrase = S.affirmation369 || PARCOURS.domains[0].af[0];
+    const b = scene(`<div class="eyebrow">Affirmer</div>
+      <p class="pl-affirm">« ${esc(phrase)} »</p>
+      <button class="hold" id="hold" aria-label="Maintenir appuyé en disant la phrase"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54" pathLength="100"/></svg><span id="hc">1 / 3</span></button>
+      <p class="pl-help" id="hh">Maintiens le cercle et dis la phrase à voix haute</p>
+      <div class="pl-foot"><button class="pl-link" id="askip">Passer</button></div>`,2,N);
+    const h=$('#hold',b); let n=0, tm=null;
+    const down = e => { if(e.type==='keydown'&&(e.repeat||![' ','Enter'].includes(e.key))) return; e.preventDefault(); if(tm||n>=3) return; h.classList.add('go');
+      tm=setTimeout(()=>{ tm=null; n++; haptic(); chime(396+n*66); h.classList.remove('go');
+        if(n>=3){ $('#hc',b).textContent='✓'; h.classList.add('ok'); $('#hh',b).textContent='Elle est posée.'; later(agir,1100); }
+        else { $('#hc',b).textContent=`${n+1} / 3`; $('#hh',b).textContent=n===1?'Encore, plus lentement':'Une dernière fois, en souriant'; } },3500);
+      player.timers.push(tm); };
+    const up = () => { if(tm){ clearTimeout(tm); tm=null; h.classList.remove('go'); } };
+    h.addEventListener('pointerdown',down); ['pointerup','pointerleave','pointercancel'].forEach(x=>h.addEventListener(x,up));
+    h.addEventListener('keydown',down); h.addEventListener('keyup',up); h.addEventListener('contextmenu',e=>e.preventDefault());
+    $('#askip',b).addEventListener('click',agir);
+  };
 
-    <div class="section-title"><h2>Rituel du jour</h2></div>
-    <div class="card day-progress" style="margin-bottom:14px">
-      ${ring(pct)}
-      <div>
-        <div style="font-weight:600;font-size:15px">${done}/${RITUAL_IDS.length} rituels accomplis</div>
-        <div class="s muted" style="font-size:13px">${done===RITUAL_IDS.length?'Journée alignée. Bravo. ✦':'Chaque geste programme ton cerveau vers ta vision.'}</div>
-      </div>
-    </div>
-    ${rituals}
+  const agir = () => {
+    const b = scene(`<div class="eyebrow">Agir</div>
+      <h2 class="pl-h2">Quel geste <span style="white-space:nowrap">fais-tu</span> aujourd'hui&nbsp;?</h2>
+      <p class="pl-help">Petit, concret, faisable avant ce soir.</p>
+      <textarea id="act" class="pl-input" rows="3" placeholder="J'envoie un message à…" aria-label="Mon action du jour"></textarea>
+      <button class="sugg" id="sg"><small>Idée du jour</small>${th.a}</button>
+      <button class="btn btn-gold btn-block btn-main" id="ago" disabled>Je m'y engage</button>`,3,N);
+    const i=$('#act',b), g=$('#ago',b); const up=()=>g.disabled=!i.value.trim();
+    i.addEventListener('input',up);
+    $('#sg',b).addEventListener('click',()=>{ i.value=th.a; up(); $('#sg',b).hidden=true; });
+    g.addEventListener('click',()=>{
+      const c=cycle(); c.days[TODAY]={ ...(c.days[TODAY]||{}), m:Date.now(), theme:T.n, action:i.value.trim() }; save(); haptic(); chime(660); fin();
+    });
+  };
 
-    <div class="card" style="margin-top:20px">
-      <div class="quote">« ${q.q} »<span class="src">${q.s}</span></div>
-    </div>
+  const fin = () => {
+    const n=doneKeys(cycle()).length;
+    const b = scene(`<div class="wheel done">${wheel(n,n-1)}<span class="wheel-in"><span class="eyebrow">Jour</span><span class="big-n">${n}</span></span></div>
+      <h2 class="pl-h2">${n===1?'Le cercle est ouvert':n===LEN?'Le cercle se referme':n%7===0?`Semaine « ${weekName(n)} » accomplie`:"C'est posé"}</h2>
+      <p class="pl-lead">Va vivre ta journée. Ce soir, tu noteras une preuve, même minuscule, que ça avance.</p>
+      <button class="btn btn-gold btn-block btn-main" data-end>À ce soir</button>
+      ${n===1?`<button class="pl-link" data-rem>Me le rappeler chaque matin</button>`:''}`,N,N);
+    $('[data-end]',b).addEventListener('click',()=>{ closePlayer(); render(); });
+    const r=$('[data-rem]',b); if(r) r.addEventListener('click',reminder);
+  };
+  intro();
+}
 
-    <div style="margin-top:16px" class="pill-note">
-      💡 La visualisation programme ton cerveau, mais c'est <b>l'action alignée</b> qui crée le résultat. Fais les deux chaque jour.
-    </div>
-  `;
+/* -------------------------------------------------- RITUEL DU SOIR */
+function ritualEvening(){
+  const T=today(), c=cycle(), rec=c.days[TODAY], N=2;
+  openPlayer(render);
+  const geste = () => {
+    const b=scene(`<div class="eyebrow">Ce soir</div><h2 class="pl-h2">Ton geste du jour</h2>
+      <p class="pl-affirm small">« ${esc(rec.action)} »</p>
+      <button class="btn btn-gold btn-block btn-main" data-v="1">C'est fait</button>
+      <button class="btn btn-ghost btn-block" data-v="0">Pas aujourd'hui</button>`,0,N);
+    $$('[data-v]',b).forEach(x=>x.addEventListener('click',()=>{ rec.done=x.dataset.v==='1'; save(); haptic(); preuve(); }));
+  };
+  const preuve = () => {
+    const b=scene(`<div class="eyebrow">Ma preuve du jour</div><h2 class="pl-h2">${T.theme.s}</h2>
+      <p class="pl-help">${rec.done?'Un fait, une phrase, un sentiment. Tu la retrouveras au jour 21.':"Ce n'est pas grave. Il y a quand même eu quelque chose de vrai aujourd'hui."}</p>
+      <textarea id="pf" class="pl-input" rows="4" placeholder="Aujourd'hui, j'ai remarqué que…" aria-label="Ma preuve du jour">${esc(rec.proof||'')}</textarea>
+      <button class="btn btn-gold btn-block btn-main" id="pgo" disabled>Garder cette preuve</button>
+      <button class="pl-link" id="pno">Terminer sans écrire</button>`,1,N);
+    const i=$('#pf',b), g=$('#pgo',b), up=()=>g.disabled=!i.value.trim(); up(); i.addEventListener('input',up);
+    const end=()=>{ rec.proof=i.value.trim(); rec.e=Date.now(); save(); haptic(); chime(396); fin(); };
+    g.addEventListener('click',end); $('#pno',b).addEventListener('click',end);
+  };
+  const fin = () => {
+    const last=doneKeys(c).length>=LEN, p=proofsOf(c).length;
+    const b=scene(`<div class="moon">☾</div><h2 class="pl-h2">${last?'Vingt et un jours':'Belle nuit'}</h2>
+      <p class="pl-lead">${last?'Te voilà au bout du cercle. Ton livre des preuves est prêt.':rot(PARCOURS.release,T.n)}</p>
+      ${p&&!last?`<p class="pl-help">${p} preuve${p>1?'s':''} dans ton livre</p>`:''}
+      <button class="btn btn-gold btn-block btn-main" data-end>${last?'Ouvrir mon livre':'Terminer'}</button>`,N,N);
+    $('[data-end]',b).addEventListener('click',()=>{ closePlayer(); render(); if(last) proofBook(); });
+  };
+  geste();
+}
 
-  $('[data-act="editVision"]').addEventListener('click', editVisionSheet);
-  const immBtn=$('[data-act="immerse"]'); if(immBtn) immBtn.addEventListener('click', immerse);
-  $$('#freq .freq-cell').forEach(b => b.addEventListener('click', () => {
-    const v = +b.dataset.f; d.frequency = v; save(); haptic();
-    $$('#freq .freq-cell').forEach(x => x.classList.toggle('on', +x.dataset.f===v));
-    toast(`Fréquence : ${CONTENT.frequency[v].label}`);
+/* -------------------------------------------------- LIVRE DES PREUVES */
+function proofBook(){
+  const c=peekCycle(), ps=proofsOf(c), kept=doneKeys(c).filter(k=>c.days[k].done).length;
+  openPlayer(render);
+  const b=scene(`<div class="eyebrow">Mon livre des preuves</div>
+    <h1 class="pl-title">21 jours</h1>
+    <p class="pl-affirm small">« ${esc(S.vision)} »</p>
+    <div class="book-stats"><span><b>${kept}</b>geste${kept>1?'s':''} tenu${kept>1?'s':''}</span><span><b>${ps.length}</b>preuve${ps.length>1?'s':''}</span></div>
+    ${ps.map(p=>`<div class="proof"><small>${shortDate(p.k)} · ${PARCOURS.days[(p.theme||1)-1].t}</small><p>${esc(p.proof)}</p></div>`).join('')}
+    <h2 class="pl-h2" style="margin-top:34px">Et maintenant ?</h2>
+    <button class="btn btn-gold btn-block btn-main" data-k="same">Continuer avec cette intention</button>
+    <button class="btn btn-ghost btn-block" data-k="new">Poser une nouvelle intention</button>`,2,2);
+  $$('[data-k]',b).forEach(x=>x.addEventListener('click',()=>{
+    const cc=cycle(); cc.closed=TODAY; cc.intention=S.vision; save(); closePlayer();
+    if(x.dataset.k==='new') tuto(1); else { render(); toast('Un nouveau cycle commence'); }
   }));
 }
 
-function desiresHomeCard(){
-  const active = S.desires.filter(d=>!d.done);
-  const top = active[0];
-  if (!top) {
-    return `<div class="section-title"><h2 style="font-size:19px">Mes désirs</h2><a class="link" href="#/desires">Ouvrir ›</a></div>
-      <a class="card desire-cta" href="#/desires">
-        <div><b>Formule ton premier désir</b><div class="s muted" style="font-size:13px;margin-top:2px">Désir · Croyance · Attente · Action — la méthode Trudeau</div></div>
-        <span class="gold" style="font-size:22px">✦</span>
-      </a>`;
-  }
-  const prog = desireProgress(top);
-  return `<div class="section-title"><h2 style="font-size:19px">Mes désirs</h2><a class="link" href="#/desires">Tout voir ›</a></div>
-    <a class="card desire-cta" href="#/desires">
-      <div style="min-width:0">
-        <div class="eyebrow" style="margin-bottom:4px">Désir prioritaire</div>
-        <b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(top.desire)}</b>
-        <div class="s muted" style="font-size:12.5px;margin-top:3px">${prog}/4 étapes${active.length>1?` · +${active.length-1} autre${active.length>2?'s':''}`:''}</div>
-      </div>
-      <span class="gold" style="font-size:20px">›</span>
-    </a>`;
+/* -------------------------------------------------- PREMIÈRE OUVERTURE */
+function tuto(from=0){
+  const D=PARCOURS.domains; let dom=D[0], N=4;
+  openPlayer(()=>{ S.onboarded=true; save(); render(); });
+  const go = n => {
+    if (n===0) {
+      const b=scene(`<div class="tuto-mark">${ouroborosSVG(120)}</div><h1 class="pl-title">Manifestation</h1>
+        <p class="pl-lead">Une seule intention.<br>Cinq minutes par jour.<br>Vingt et un jours pour la rendre réelle dans ta vie.</p>
+        <button class="btn btn-gold btn-block btn-main" data-n>Commencer</button>`,0,N);
+      $('[data-n]',b).addEventListener('click',()=>go(1));
+    }
+    if (n===1) {
+      const b=scene(`<div class="eyebrow">Mon intention</div><h2 class="pl-h2">Qu'est-ce que tu veux voir arriver&nbsp;?</h2>
+        <p class="pl-help">Une seule chose. Écris-la au présent, comme si c'était déjà là.</p>
+        <div class="chips center-chips">${D.map(d=>`<button class="chip ${d===dom?'on':''}" data-d="${d.id}">${d.l}</button>`).join('')}</div>
+        <textarea id="ti" class="pl-input" rows="4" aria-label="Mon intention" placeholder="${esc(dom.ex)}">${esc(S.vision)}</textarea>
+        <button class="btn btn-gold btn-block btn-main" id="tn" disabled>Continuer</button>`,1,N);
+      const i=$('#ti',b), g=$('#tn',b), up=()=>g.disabled=!i.value.trim(); up(); i.addEventListener('input',up);
+      $$('[data-d]',b).forEach(x=>x.addEventListener('click',()=>{ dom=D.find(d=>d.id===x.dataset.d); $$('[data-d]',b).forEach(y=>y.classList.toggle('on',y===x)); i.placeholder=dom.ex; }));
+      g.addEventListener('click',()=>{ S.vision=i.value.trim(); save(); go(2); });
+    }
+    if (n===2) {
+      const own=S.affirmation369&&!D.some(d=>d.af.includes(S.affirmation369))?S.affirmation369:'';
+      const b=scene(`<div class="eyebrow">Ma phrase</div><h2 class="pl-h2">Laquelle te fait du bien&nbsp;?</h2>
+        <p class="pl-help">Tu la diras trois fois chaque matin.</p>
+        <div class="picks">${dom.af.map(a=>`<button class="pick ${a===S.affirmation369?'on':''}">${a}</button>`).join('')}</div>
+        <textarea id="ta" class="pl-input" rows="2" aria-label="Ma propre phrase" placeholder="Ou écris la tienne…">${esc(own)}</textarea>
+        <button class="btn btn-gold btn-block btn-main" id="tn">Continuer</button>`,2,N);
+      let pick=dom.af.includes(S.affirmation369)?S.affirmation369:''; const i=$('#ta',b), g=$('#tn',b), up=()=>g.disabled=!(i.value.trim()||pick); up();
+      $$('.pick',b).forEach(x=>x.addEventListener('click',()=>{ pick=x.textContent; i.value=''; $$('.pick',b).forEach(y=>y.classList.toggle('on',y===x)); up(); }));
+      i.addEventListener('input',()=>{ if(i.value.trim()){ pick=''; $$('.pick',b).forEach(y=>y.classList.remove('on')); } up(); });
+      g.addEventListener('click',()=>{ S.affirmation369=i.value.trim()||pick; save(); go(3); });
+    }
+    if (n===3) {
+      const b=scene(`<div class="eyebrow">Comment ça marche</div><h2 class="pl-h2">Un bouton par jour</h2>
+        <div class="how"><div><i>☼</i><p><b>Le matin, 5 minutes</b>Tu vois ton intention, tu l'affirmes, tu choisis un geste.</p></div>
+        <div><i>☾</i><p><b>Le soir, 1 minute</b>Tu notes une preuve que ça avance.</p></div>
+        <div><i>◯</i><p><b>Au bout de 21 jours</b>Le cercle se referme et tu découvres ton livre des preuves. Un jour manqué ne fait rien perdre.</p></div></div>
+        <button class="btn btn-gold btn-block btn-main" data-n>${doneKeys(peekCycle()).length?"C'est compris":'Vivre mon premier rituel'}</button>
+        <button class="pl-link" data-l>Plus tard</button>`,3,N);
+      const fin=start=>{ const first=!doneKeys(peekCycle()).length; S.onboarded=true; save(); closePlayer(); render(); if(start&&first) ritualMorning(); };
+      $('[data-n]',b).addEventListener('click',()=>fin(true)); $('[data-l]',b).addEventListener('click',()=>fin(false));
+    }
+  };
+  go(from);
+}
+
+/* -------------------------------------------------- RAPPEL (calendrier de l'appareil) */
+async function reminder(){
+  const d=new Date(); d.setDate(d.getDate()+1);
+  const day=`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//OCCULT//Manifestation//FR','BEGIN:VEVENT',`UID:rituel-${Date.now()}@manifestation`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g,'')}`,`DTSTART:${day}T080000`,`DTEND:${day}T080500`,'RRULE:FREQ=DAILY;COUNT=21',
+    'SUMMARY:Mon rituel (5 minutes)',`URL:${location.href.split('#')[0]}`,'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:Mon rituel','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const f=new File([ics],'mon-rituel.ics',{type:'text/calendar'});
+  try { if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia('(pointer:coarse)').matches){ await navigator.share({files:[f]}); return; } } catch(e){ if(e.name==='AbortError') return; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=f.name; a.click(); toast('Ouvre le fichier pour ajouter le rappel de 8 h');
+}
+
+/* -------------------------------------------------- MON INTENTION */
+function viewIntention(){
+  const row=(id,l,h,v,ph)=>`<label class="intent"><span class="eyebrow">${l}</span><small>${h}</small><textarea id="${id}" rows="${id==='i-v'?4:2}" placeholder="${esc(ph)}">${esc(v)}</textarea></label>`;
+  app.innerHTML=`${header()}<main class="page fade-in"><h1 class="page-t">Mon intention</h1>
+    ${row('i-v','Ce que je veux',"Au présent, comme si c'était là.",S.vision,PARCOURS.domains[0].ex)}
+    ${row('i-a','Ma phrase','Celle que tu dis chaque matin.',S.affirmation369,PARCOURS.domains[0].af[0])}
+    ${row('i-i','Qui je deviens','La personne pour qui c\'est naturel.',S.identity,"Je suis quelqu'un qui tient ses promesses.")}
+    <button class="btn btn-gold btn-block btn-main" id="i-s">Enregistrer</button>
+    <button class="btn btn-ghost btn-block" id="i-m" style="margin-top:10px">Lire en plein écran</button></main>`;
+  const keep=()=>{ S.vision=$('#i-v').value.trim(); S.affirmation369=$('#i-a').value.trim(); S.identity=$('#i-i').value.trim(); save(); };
+  $('#i-s').addEventListener('click',()=>{ keep(); haptic(); toast('Enregistré'); });
+  $('#i-m').addEventListener('click',()=>{ keep(); if(S.vision) immerse(); else toast('Écris d\'abord ton intention'); });
+}
+
+/* -------------------------------------------------- MON CHEMIN */
+function viewChemin(){
+  const T=today(), c=T.c, keys=doneKeys(c), ps=proofsOf(c).reverse(), past=S.cycles.filter(x=>x.closed).reverse();
+  app.innerHTML=`${header()}<main class="page fade-in"><h1 class="page-t">Mon chemin</h1>
+    <div class="path">${PARCOURS.weeks.map((w,wi)=>`<div class="week"><span>${w}</span><div>${PARCOURS.days.slice(wi*7,wi*7+7).map((d,j)=>{ const i=wi*7+j, k=keys[i];
+      return `<button class="${k?'on':i===keys.length&&!T.rec.m?'now':''}" data-i="${i}" aria-label="Jour ${i+1}${k?' : '+d.t:''}">${i+1}</button>`; }).join('')}</div></div>`).join('')}</div>
+    <h2 class="page-h">Mes preuves</h2>
+    ${ps.length?ps.map(p=>`<div class="proof"><small>${shortDate(p.k)} · ${PARCOURS.days[(p.theme||1)-1].t}</small><p>${esc(p.proof)}</p></div>`).join(''):`<p class="empty">Ta première preuve apparaîtra ici ce soir, après ton rituel.</p>`}
+    ${past.length?`<h2 class="page-h">Cycles accomplis</h2>${past.map(x=>`<details class="proof"><summary>${esc(x.intention||'Cycle')}<small>${shortDate(x.start)} au ${shortDate(x.closed)}</small></summary>${proofsOf(x).map(p=>`<p>${esc(p.proof)}</p>`).join('')||'<p>Aucune preuve notée.</p>'}</details>`).join('')}`:''}
+  </main>`;
+  $$('[data-i]').forEach(b=>b.addEventListener('click',()=>{ const i=+b.dataset.i, k=keys[i], d=PARCOURS.days[i];
+    if(!k){ toast(i===keys.length&&!T.rec.m?`Aujourd'hui : ${d.t}`:'Ce jour s\'ouvrira en son temps'); return; }
+    const r=c.days[k]; openSheet(`<div class="eyebrow">Jour ${i+1} · ${shortDate(k)}</div><h2 class="pl-h2" style="text-align:left">${d.t}</h2><p class="soft">${d.p}</p>
+      <div class="proof"><small>Mon geste${r.done?' · tenu':''}</small><p>${esc(r.action)}</p></div>${r.proof?`<div class="proof"><small>Ma preuve</small><p>${esc(r.proof)}</p></div>`:''}`); }));
+}
+
+/* -------------------------------------------------- MENU ET BIBLIOTHÈQUE */
+function menuSheet(){
+  const it=(h,i,t,s)=>`<a class="menu-i" href="${h}"><i>${i}</i><span><b>${t}</b><small>${s}</small></span></a>`;
+  openSheet(`<nav class="menu">${it('#/blocks','⟡','Libérer un blocage','Séance d\'EFT guidée')}${it('#/plus','❖','Bibliothèque','369, écriture, affirmations, gratitude')}${it('emotion/','☾','Émotion','Bonus : l\'espace de travail émotionnel')}${it('#/compte','◯','Mes données','Synchronisation et sauvegarde')}
+    <button class="menu-i" id="m-r"><i>☼</i><span><b>Rappel quotidien</b><small>À 8 h, dans ton calendrier</small></span></button>
+    <button class="menu-i" id="m-t"><i>?</i><span><b>Revoir la présentation</b><small>Comment fonctionne l'app</small></span></button></nav>`);
+  $('#m-t').addEventListener('click',()=>{ closeSheet(); tuto(0); }); $('#m-r').addEventListener('click',reminder);
+}
+function viewPlus(){
+  const it=(h,i,t,s)=>`<a class="menu-i" href="${h}"><i>${i}</i><span><b>${t}</b><small>${s}</small></span></a>`;
+  app.innerHTML=`${header()}<main class="page fade-in"><h1 class="page-t">Bibliothèque</h1><p class="empty" style="margin-top:-8px">Des pratiques en plus, quand tu en as envie. Ton rituel suffit.</p><div class="menu">
+    ${CONTENT.rituals.filter(r=>r.id!=='action').map(r=>it(r.route,r.icon,r.title,r.sub)).join('')}
+    ${it('#/affirmations','❝','Affirmations','La collection complète')}${it('#/desires','✦','Mes désirs','La formule en 4 étapes')}${it('#/vision','❂','Mes piliers de vie','Une vision par domaine')}${it('#/progress','▲','Historique','Statistiques et fréquence')}</div></main>`;
+}
+function viewCompte(){
+  app.innerHTML=`${header()}<main class="page fade-in"><h1 class="page-t">Mes données</h1>${syncSection()}
+    <button class="btn btn-ghost btn-block" id="export" style="margin-top:18px">Télécharger une sauvegarde</button>
+    <label class="btn btn-ghost btn-block" style="margin-top:10px">Restaurer une sauvegarde<input type="file" id="import" accept="application/json,.json" class="hidden"></label>
+    <button class="pl-link" id="reset" style="color:var(--warn);display:block;margin:20px auto">Tout effacer</button></main>`;
+  bindSync(); bindData();
 }
 
 function immerse(){
@@ -372,7 +617,6 @@ function viewDesires(){
 
   app.innerHTML = `
     ${header(streak())}
-    <a href="#/" class="back-link">‹ Accueil</a>
     <div class="section-title" style="margin-top:6px"><h2>Mes Désirs</h2></div>
     <p class="muted" style="font-size:13.5px;margin:-6px 4px 16px">La formule de Kevin Trudeau : <b>Désir</b> → <b>Croyance</b> → <b>Attente</b> → <b>Action</b>. Sois précis, crois-y, attends-le avec certitude, puis agis.</p>
     <button class="btn btn-gold btn-block" id="new-desire">✦ Formuler un nouveau désir</button>
@@ -420,11 +664,10 @@ function desireSheet(id){
 /* -------------------------------------------------- RITUALS dispatcher */
 function viewRitual(id){
   const map = { gratitude:ritGratitude, m369:rit369, viz:ritViz, scripting:ritScripting, action:ritAction };
-  (map[id] || viewHome)();
+  (map[id] || viewPlus)();
 }
 function ritualShell(title, sub, inner){
   return `${header(streak())}
-    <a href="#/" class="link" style="color:var(--gold-2);font-size:13px;text-decoration:none">‹ Retour</a>
     <div class="section-title" style="margin-top:6px"><h2>${title}</h2></div>
     <p class="muted" style="font-size:13.5px;margin:-6px 4px 16px">${sub}</p>
     ${inner}`;
@@ -443,7 +686,7 @@ function ritGratitude(){
   $('#save').addEventListener('click', ()=>{
     d.gratitude = $$('[data-g]').map(i=>i.value.trim());
     if (d.gratitude.some(x=>x)) markDone('gratitude');
-    save(); toast('Gratitude ancrée ☼'); haptic(); location.hash='#/';
+    save(); toast('Gratitude ancrée ☼'); haptic(); location.hash='#/plus';
   });
 }
 
@@ -537,7 +780,7 @@ function ritViz(){
   }
   function finish(){
     markDone('viz'); toast('Visualisation ancrée ◉'); haptic();
-    chargedDesireId=null; location.hash='#/';
+    chargedDesireId=null; location.hash='#/plus';
   }
   $('#start').addEventListener('click', ()=>{
     if(running) return; running=true;
@@ -546,7 +789,7 @@ function ritViz(){
     breathe(); vizBreathI=setInterval(breathe, 5000);   // respiration lente (5s) = thêta
     vizTimer=setInterval(tick, 1000);
   });
-  $('#stop').addEventListener('click', ()=>{ running=false; clearInterval(vizTimer); clearInterval(vizBreathI); chargedDesireId=null; location.hash='#/'; });
+  $('#stop').addEventListener('click', ()=>{ running=false; clearInterval(vizTimer); clearInterval(vizBreathI); chargedDesireId=null; location.hash='#/plus'; });
 }
 function fmtT(s){ return `${Math.floor(s/60)}:${pad(s%60)}`; }
 function esc0(s){ return esc(String(s).replace(/\.$/,'')); }
@@ -562,7 +805,7 @@ function ritScripting(){
   $('#save').addEventListener('click', ()=>{
     d.scripting=$('#script').value.trim();
     if (d.scripting) markDone('scripting');
-    save(); toast('Scripting enregistré ✎'); haptic(); location.hash='#/';
+    save(); toast('Scripting enregistré ✎'); haptic(); location.hash='#/plus';
   });
 }
 
@@ -587,32 +830,32 @@ function ritAction(){
     $('#doneRow').classList.toggle('done', d.rituals.action);
     if (d.rituals.action) toast('Action accomplie ➤');
   });
-  $('#save').addEventListener('click', ()=>{ save(); location.hash='#/'; });
+  $('#save').addEventListener('click', ()=>{ save(); location.hash='#/plus'; });
 }
 
 /* -------------------------------------------------- BLOCKS (limiting beliefs + EFT) */
 function viewBlocks(){
   const list = S.blocks.slice().reverse().map(b=>`
     <div class="entry">
-      <div class="meta"><span class="tag">libéré</span>${new Date(b.ts).toLocaleDateString('fr-FR')}</div>
+      <div class="meta"><span class="tag">${b.before!=null?`${b.before} → ${b.after}`:'EFT'}</span>${new Date(b.ts).toLocaleDateString('fr-FR')}</div>
       <div class="body-txt"><s style="color:var(--text-mut)">${esc(b.belief)}</s><br>→ <b class="gold">${esc(b.reframe)}</b></div>
-    </div>`).join('') || `<p class="muted" style="font-size:14px">Aucun blocage traité pour l'instant.</p>`;
+    </div>`).join('') || `<p class="muted" style="font-size:14px">Aucune séance pour l'instant.</p>`;
 
   app.innerHTML = `
     ${header(streak())}
     <div class="section-title"><h2>Libérer les blocages</h2></div>
-    <p class="muted" style="font-size:13.5px;margin:-6px 4px 16px">Identifie une croyance limitante, questionne-la, recadre-la, puis libère-la par le tapping (EFT).</p>
+    <p class="muted" style="font-size:13.5px;margin:-6px 4px 16px">Choisis la pensée qui te freine. On la travaille ensemble, point par point.</p>
 
-    <button class="btn btn-gold btn-block" id="new-block">⟡ Traiter un blocage maintenant</button>
+    <button class="btn btn-gold btn-block" id="new-block">Écrire ce qui me bloque</button>
 
     <div class="section-title" style="margin-top:26px"><h2 style="font-size:19px">Blocages fréquents</h2></div>
     <div class="stack">
       ${CONTENT.commonBlocks.map((c,i)=>`<button class="ritual" data-common="${i}" style="text-align:left">
-        <div class="ico">⟡</div><div class="body"><div class="t" style="font-size:14px">${esc(c.b)}</div><div class="s">Toucher pour recadrer & libérer</div></div><div class="chk" style="border:none">›</div>
+        <div class="ico">⟡</div><div class="body"><div class="t" style="font-size:14px">${esc(c.b)}</div><div class="s">Travailler cette pensée</div></div><div class="chk" style="border:none">›</div>
       </button>`).join('')}
     </div>
 
-    <div class="section-title" style="margin-top:26px"><h2 style="font-size:19px">Mes libérations</h2></div>
+    <div class="section-title" style="margin-top:26px"><h2 style="font-size:19px">Mes séances</h2></div>
     <div class="card">${list}</div>
   `;
   $('#new-block').addEventListener('click', ()=>blockFlow());
@@ -625,31 +868,34 @@ function viewBlocks(){
 function blockFlow(belief='', reframe=''){
   // Step 1: identify + reframe
   openSheet(`
-    <div class="eyebrow">Étape 1 · Identifier & recadrer</div>
+    <div class="eyebrow">Libérer un blocage</div>
     <h2 style="font-size:22px;margin:6px 0 4px">Le blocage</h2>
     <label class="field"><span class="lbl">La croyance / peur qui te freine</span>
       <input type="text" id="b-belief" value="${esc(belief)}" placeholder="Ex : Je n'y arriverai jamais."></label>
     <label class="field"><span class="lbl">Le recadrage puissant (au présent)</span>
       <input type="text" id="b-reframe" value="${esc(reframe)}" placeholder="Ex : Je suis capable et j'apprends vite."></label>
     <div class="pill-note" style="margin-top:14px">Demande-toi : est-ce factuellement vrai à 100% ? Que dirais-je à un ami ? Qui serais-je sans cette croyance ?</div>
-    <button class="btn btn-gold btn-block" id="to-eft" style="margin-top:16px">Passer au tapping →</button>`);
+    <label class="field"><span class="lbl">Son intensité maintenant · <b id="b-iv">6</b>/10</span><input type="range" id="b-int" min="0" max="10" value="6"></label>
+    <button class="btn btn-gold btn-block" id="to-eft" style="margin-top:16px">Commencer la séance</button>`);
+  $('#b-int').addEventListener('input',e=>$('#b-iv').textContent=e.target.value);
+  CONTENT.eftPoints.forEach(p=>{ new Image().src=EFT.src(p.key); });
   $('#to-eft').addEventListener('click', ()=>{
     const bl=$('#b-belief').value.trim(), rf=$('#b-reframe').value.trim();
     if(!bl){ toast('Décris d\'abord le blocage'); return; }
-    eftFlow(bl, rf||'Je me libère de cette croyance.');
+    eftFlow(bl, rf||'Je choisis de me libérer de cette pensée.', +$('#b-int').value);
   });
 }
 
 let eftInt;
-function eftFlow(belief, reframe){
-  let idx=0, paused=false, s=0; const pts=CONTENT.eftPoints; const SECS=8;
-  const setup = `Même si ${belief.charAt(0).toLowerCase()+belief.slice(1).replace(/\.$/,'')}, je m'accepte profondément et complètement.`;
+function eftFlow(belief, reframe, before){
+  const start=before; let idx=0, paused=false, s=0; const pts=CONTENT.eftPoints; const SECS=8;
+  const setup = `Même si une part de moi pense « ${belief.replace(/\.$/,'')} », je m'accepte profondément et complètement.`;
 
   function renderPoint(){
     const p=pts[idx];
     const phrase = idx===0 ? setup : reframe;
     openSheet(`
-      <div class="eyebrow center">Étape 2 · Tapping EFT · ${idx+1}/${pts.length}</div>
+      <div class="eyebrow center">Point ${idx+1} sur ${pts.length}</div>
       <div class="eft-body">
         ${eftFigure(p.key)}
         <div class="eft-point">${p.name}</div>
@@ -665,7 +911,7 @@ function eftFlow(belief, reframe){
         <button class="btn btn-ghost" id="epause">Pause</button>
         <button class="btn btn-gold" id="enext">${idx<pts.length-1?'Point suivant ›':'Terminer'}</button>
       </div>
-      <button class="btn btn-ghost btn-block" data-close style="margin-top:10px">Arrêter la séance</button>`);
+      <div class="center"><button class="pl-link" data-close>Arrêter la séance</button></div>`);
     $('[data-close]').addEventListener('click', ()=>{ clearInterval(eftInt); closeSheet(); });
     $('#enext').addEventListener('click', advance);
     $('#epause').addEventListener('click', ()=>{ paused=!paused; $('#epause').textContent = paused?'Reprendre':'Pause'; });
@@ -691,15 +937,16 @@ function eftFlow(belief, reframe){
   }
   function finish(){
     clearInterval(eftInt);
-    S.blocks.push({ id:Date.now(), ts:Date.now(), belief, reframe }); save();
-    openSheet(`<div class="center" style="padding:20px 0">
-      <div style="font-size:44px" class="gold">✦</div>
-      <h2 style="font-size:24px;margin:10px 0">Blocage libéré</h2>
-      <p class="muted" style="font-size:14px;max-width:340px;margin:0 auto 6px">Respire. Sens la différence dans ton corps.</p>
-      <div class="card" style="margin-top:16px"><div class="eft-phrase gold">« ${esc(reframe)} »</div></div>
-      <button class="btn btn-gold btn-block" id="done" style="margin-top:18px">C'est ancré ✓</button>
-    </div>`);
-    $('#done').addEventListener('click', ()=>{ closeSheet(); toast('Blocage libéré ✦'); render(); });
+    openSheet(`<div class="center" style="padding:14px 0">
+      <h2 class="pl-h2">Respire</h2>
+      <p class="soft">La pensée du début, à combien est-elle maintenant ?</p>
+      <div class="after"><b id="a-v">${before}</b><span>/10</span></div>
+      <input type="range" id="a-i" min="0" max="10" value="${before}" aria-label="Intensité après la séance">
+      <button class="btn btn-gold btn-block" id="done" style="margin-top:22px">Terminer</button>
+      <button class="pl-link" id="again">Refaire un tour</button></div>`);
+    $('#a-i').addEventListener('input',e=>$('#a-v').textContent=e.target.value);
+    $('#again').addEventListener('click',()=>{ before=+$('#a-i').value; idx=0; renderPoint(); });
+    $('#done').addEventListener('click',()=>{ const after=+$('#a-i').value; S.blocks.push({ id:Date.now(), ts:Date.now(), belief, reframe, before:start, after }); save(); closeSheet(); toast(after<start?`De ${start} à ${after}. Bien joué.`:'Séance enregistrée'); render(); });
   }
   renderPoint();
 }
@@ -827,17 +1074,13 @@ function viewProgress(){
     <div class="section-title" style="margin-top:26px"><h2 style="font-size:19px">Teachability Index</h2></div>
     ${teachabilityCard()}
 
-    <div class="section-title" style="margin-top:26px"><h2 style="font-size:19px">Synchronisation</h2></div>
-    ${syncSection()}
-
-    <div class="divider"></div>
-    <button class="btn btn-ghost btn-block" id="export">Exporter mes données (sauvegarde)</button>
-    <label class="btn btn-ghost btn-block" style="margin-top:10px;cursor:pointer">Importer une sauvegarde
-      <input type="file" id="import" accept="application/json" class="hidden"></label>
-    <button class="btn btn-ghost btn-block" id="reset" style="margin-top:10px;color:var(--warn)">Tout réinitialiser</button>
     <div style="height:6px"></div>
   `;
 
+  bindTeachability();
+}
+
+function bindData(){
   $('#export').addEventListener('click', ()=>{
     const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
@@ -846,18 +1089,16 @@ function viewProgress(){
   });
   $('#import').addEventListener('change', e=>{
     const f=e.target.files[0]; if(!f) return; const r=new FileReader();
-    r.onload=()=>{ try{ S=Object.assign(structuredClone(DEFAULT), JSON.parse(r.result)); save(); toast('Sauvegarde importée'); render(); }catch{ toast('Fichier invalide'); } };
+    r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||typeof d!=='object'||!('vision' in d)) throw 0; S=Object.assign(structuredClone(DEFAULT), d); save(); toast('Sauvegarde restaurée'); render(); }catch{ toast('Fichier invalide'); } };
     r.readAsText(f);
   });
-  bindTeachability();
-  bindSync();
   $('#reset').addEventListener('click', ()=>{
     openSheet(`<h2 style="font-size:22px">Tout réinitialiser ?</h2>
       <p class="muted" style="font-size:14px;margin:8px 0">Cette action efface définitivement ta vision, tes rituels et ton historique.</p>
       <div class="btn-row" style="margin-top:12px"><button class="btn btn-ghost" data-close>Annuler</button>
       <button class="btn btn-gold" id="confirm" style="background:var(--warn)">Effacer tout</button></div>`);
     $('[data-close]').addEventListener('click', closeSheet);
-    $('#confirm').addEventListener('click', ()=>{ S=structuredClone(DEFAULT); save(); closeSheet(); toast('Réinitialisé'); location.hash='#/'; render(); });
+    $('#confirm').addEventListener('click', ()=>{ S=structuredClone(DEFAULT); save(); closeSheet(); toast('Réinitialisé'); location.hash='#/'; tuto(0); });
   });
 }
 
@@ -900,18 +1141,14 @@ function syncSection(){
   const dot = `<span class="sync-dot ${st}" style="display:inline-flex"><span class="d"></span></span>`;
 
   if (!window.Sync.isConfigured()) {
-    return `<div class="card">
-      <div class="card-hd"><b>Synchro temps réel Mac ↔ iPhone</b>${dot}</div>
-      <p class="muted" style="font-size:13.5px;margin-bottom:6px">Activée en 2 min avec un projet Firebase gratuit. Tes données restent privées, dans <b>ton</b> compte. Sans ça, l'app fonctionne en local sur cet appareil.</p>
-      <button class="btn btn-gold btn-block" id="sy-config" style="margin-top:8px">Activer la synchro</button>
-    </div>`;
+    return `<div class="card"><b>Sur cet appareil</b>
+      <p class="soft" style="font-size:14px;margin-top:8px">Ton chemin est enregistré ici, et nulle part ailleurs. Les comptes, pour le retrouver sur ton téléphone et ton ordinateur, arrivent bientôt. D'ici là, garde une sauvegarde.</p></div>`;
   }
   if (st === 'online' && u) {
     return `<div class="card">
       <div class="card-hd"><b>Synchronisé</b>${dot}</div>
       <p class="soft" style="font-size:14px">Connecté en tant que <b class="gold">${esc(u.email||'compte')}</b>. Tes rituels se synchronisent en temps réel sur tous tes appareils.</p>
       <div class="btn-row" style="margin-top:14px">
-        <button class="btn btn-ghost" id="sy-reconf">Reconfigurer</button>
         <button class="btn btn-ghost" id="sy-signout">Se déconnecter</button>
       </div>
     </div>`;
@@ -922,12 +1159,11 @@ function syncSection(){
     ${st==='error'?`<div class="pill-note" style="margin-bottom:10px;border-color:var(--warn)">${esc(window.Sync.statusMsg||'Erreur')}</div>`:''}
     <p class="muted" style="font-size:13px;margin-bottom:4px">Le même compte sur ton Mac et ton iPhone = mêmes données, en direct.</p>
     <label class="field"><span class="lbl">Email</span><input type="text" id="sy-email" placeholder="toi@exemple.com"></label>
-    <label class="field"><span class="lbl">Mot de passe</span><input type="text" id="sy-pw" placeholder="••••••••" autocomplete="off"></label>
+    <label class="field"><span class="lbl">Mot de passe</span><input type="password" id="sy-pw" placeholder="••••••••" autocomplete="off"></label>
     <div class="btn-row" style="margin-top:14px">
       <button class="btn btn-ghost" id="sy-create">Créer un compte</button>
       <button class="btn btn-gold" id="sy-signin">Se connecter</button>
     </div>
-    <button class="btn btn-ghost btn-block" id="sy-reconf" style="margin-top:10px">Reconfigurer Firebase</button>
   </div>`;
 }
 
@@ -935,8 +1171,6 @@ function bindSync(){
   if (!window.Sync) return;
   const on = (id, ev, fn) => { const el=$('#'+id); if(el) el.addEventListener(ev, fn); };
 
-  on('sy-config','click', configSheet);
-  on('sy-reconf','click', configSheet);
   on('sy-signout','click', async ()=>{ try{ await window.Sync.signOut(); toast('Déconnecté'); }catch(e){ toast('Erreur'); } });
 
   const doAuth = async (create) => {
@@ -957,48 +1191,6 @@ function traduireErreur(e){
   if (c.includes('invalid-email')) return 'Email invalide';
   if (c.includes('network')) return 'Pas de réseau';
   return (e && e.message) ? e.message.replace('Firebase:','').trim() : 'Erreur';
-}
-
-function configSheet(){
-  const existing = window.Sync.getConfig();
-  openSheet(`
-    <div class="eyebrow">Synchro · Firebase</div>
-    <h2 style="font-size:22px;margin:6px 0 6px">Activer la synchro</h2>
-    <ol class="muted" style="font-size:13px;padding-left:18px;line-height:1.7">
-      <li>Va sur <b>console.firebase.google.com</b> → nouveau projet (gratuit).</li>
-      <li>Ajoute une app <b>Web</b> (icône &lt;/&gt;) et copie l'objet <code>firebaseConfig</code>.</li>
-      <li>Active <b>Authentication → Email/Password</b> et crée une base <b>Firestore</b>.</li>
-      <li>Colle la config ci-dessous.</li>
-    </ol>
-    <label class="field"><span class="lbl">Config Firebase</span>
-      <textarea id="cfg" style="min-height:150px;font-family:ui-monospace,monospace;font-size:13px" placeholder='{\n  "apiKey": "...",\n  "authDomain": "...",\n  "projectId": "...",\n  "appId": "..."\n}'>${existing?esc(JSON.stringify(existing,null,2)):''}</textarea></label>
-    <div class="pill-note" style="margin-top:10px">Astuce : tu peux coller le bloc entier <code>const firebaseConfig = {…}</code>, je m'occupe du reste.</div>
-    <div class="btn-row" style="margin-top:14px">
-      <button class="btn btn-ghost" data-close>Annuler</button>
-      <button class="btn btn-gold" id="cfg-save">Enregistrer & connecter</button>
-    </div>`);
-  $('[data-close]').addEventListener('click', closeSheet);
-  $('#cfg-save').addEventListener('click', ()=>{
-    try {
-      const obj = parseConfig($('#cfg').value);
-      window.Sync.setConfig(obj);
-      closeSheet(); toast('Config enregistrée — connexion…');
-      window.Sync.init();
-      setTimeout(render, 400);
-    } catch(e){ toast('Config invalide : vérifie le collage'); }
-  });
-}
-
-function parseConfig(text){
-  let t = (text||'').trim();
-  const i = t.indexOf('{'), j = t.lastIndexOf('}');
-  if (i<0||j<0) throw new Error('no object');
-  t = t.slice(i, j+1);
-  let obj;
-  try { obj = JSON.parse(t); }
-  catch { obj = Function('return (' + t + ')')(); }   // config JS de la console (clés non quotées)
-  if (!obj.apiKey || !obj.projectId) throw new Error('missing keys');
-  return obj;
 }
 
 /* -------------------------------------------------- AUTH GATE (comptes partagés) */
@@ -1066,11 +1258,15 @@ function render(){
   const hash = location.hash.replace(/^#/,'') || '/';
   const [ , seg1, seg2 ] = hash.split('/'); // e.g. /ritual/viz
   window.scrollTo(0,0);
-  closeSheet();
+  closeSheet(); clearInterval(vizTimer); clearInterval(vizBreathI);
 
   if (hash.startsWith('/ritual/')) viewRitual(seg2);
   else switch('/'+ (seg1||'')) {
     case '/':             viewHome(); break;
+    case '/intention':    viewIntention(); break;
+    case '/chemin':       viewChemin(); break;
+    case '/plus':         viewPlus(); break;
+    case '/compte':       viewCompte(); break;
     case '/desires':      viewDesires(); break;
     case '/vision':       viewVision(); break;
     case '/blocks':       viewBlocks(); break;
@@ -1078,12 +1274,15 @@ function render(){
     case '/progress':     viewProgress(); break;
     default:              viewHome();
   }
-  // nav active state
-  const tab = hash.startsWith('/ritual/') ? '/' : '/'+(seg1||'');
-  $$('#nav a').forEach(a=> a.classList.toggle('active', a.dataset.tab===tab));
+  const tab = '/'+(seg1||'');
+  $$('#nav a').forEach(a=>{ const on=a.dataset.tab===tab; a.classList.toggle('active',on); on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'); });
 }
 
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => { closePlayer(); const im=$('#immersion'); if(im){ im.remove(); $('#nav').hidden=false; } render(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-menu]')) menuSheet(); else if (e.target.closest('#sheet a')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key!=='Escape') return; if ($('#immersion')) $('.imm-close').click(); else if ($('#sheet-backdrop').classList.contains('open')) closeSheet(); else if (player) $('.pl-x',player.el).click(); });
+// l'app reste souvent ouverte la nuit : on repart sur le bon jour
+document.addEventListener('visibilitychange', () => { if (!document.hidden && dateKey()!==TODAY && !player) location.reload(); });
 render();
 
 /* ---------------------------------------------------------- SYNC bootstrap */
@@ -1091,9 +1290,9 @@ if (window.Sync) {
   let wasOnline = false;
   window.Sync.onStatus((st) => {
     paintSync(); paintGate();
-    if (st === 'online' && !wasOnline) { wasOnline = true; render(); }        // connexion réussie
+    if (st === 'online' && !wasOnline) { wasOnline = true; render(); setTimeout(()=>{ if(!S.onboarded && !player) tuto(0); },1500); }
     else if (st !== 'online') wasOnline = false;
-    if (['signed-out','error'].includes(st) && (location.hash.replace(/^#/,'')||'/')==='/progress') render();
+    if (['signed-out','error'].includes(st) && (location.hash.replace(/^#/,'')||'/')==='/compte') render();
   });
   window.Sync.onRemote((remote, ts) => {
     // adopte l'état distant s'il est plus récent que le local
@@ -1106,14 +1305,7 @@ if (window.Sync) {
   paintGate();
 }
 
-// onboarding: if no vision yet, gently prompt (mais pas quand l'écran de connexion est actif)
-if (!S.vision && !localStorage.getItem('manifest.onboarded')) {
-  setTimeout(()=>{
-    const gated = window.Sync && window.Sync.isConfigured() && !window.Sync.isOnline();
-    if (gated) return;
-    localStorage.setItem('manifest.onboarded','1');
-    if(location.hash==='' || location.hash==='#/') editVisionSheet();
-  }, 800);
-}
+// première ouverture : présentation (sauf si l'écran de connexion est affiché)
+if (!S.onboarded && !$('#gate')) tuto(0);
 
 })();

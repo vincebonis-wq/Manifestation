@@ -1,11 +1,21 @@
 /* Service worker — network-first for app shell (mises à jour immédiates) */
-const CACHE = 'manifest-v14';
+const CACHE = 'manifest-v16';
 const ASSETS = [
   './',
   './index.html',
   './css/styles.css',
   './js/content.js',
+  './js/parcours.js',
   './js/eft-figure.js',
+  './img/eft/kc.webp',
+  './img/eft/eb.webp',
+  './img/eft/se.webp',
+  './img/eft/ue.webp',
+  './img/eft/un.webp',
+  './img/eft/ch.webp',
+  './img/eft/cb.webp',
+  './img/eft/ua.webp',
+  './img/eft/th.webp',
   './js/firebase-config.js',
   './js/sync.js',
   './js/app.js',

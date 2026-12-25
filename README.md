@@ -7,20 +7,15 @@ PWA installable sur **Mac** et **iPhone**, fonctionne **hors-ligne**, données 1
 
 ## Ce que fait l'app
 
-Une pratique quotidienne fondée sur ce qui marche vraiment (neurosciences + méthodes éprouvées) :
+**Un seul bouton par jour, sur 21 jours, pour une seule intention.**
 
-- **Mes Désirs — formule en 4 étapes** (Kevin Trudeau · *Your Wish Is Your Command*) : **Désir → Croyance → Attente → Action inspirée**. Chaque désir se « charge » en visualisation.
-- **Teachability Index** (Trudeau) : volonté d'apprendre + volonté de changer (score /100), prérequis de la manifestation.
-- **Ma Vision** — ta vision principale + identité (loi de l'assumption) + piliers (Richesse, Carrière, Santé, Relations, Soi). Affichée en permanence pour recalibrer ton attention (système réticulé activateur).
-- **Rituel du jour** (5 rituels, tracker + anneau de progression) :
-  1. **Gratitude** — accorde le cerveau à l'abondance.
-  2. **Méthode 369** — écris ton affirmation 3× / 6× / 9× (compteur guidé).
-  3. **Visualisation** — induction **onde thêta** (« fréquence de l'abondance ») puis visualisation chargée (**fréquence + puissance + durée**) et **lâcher-prise / détachement** en fin de séance (Trudeau).
-  4. **Scripting** — écris ta réalité au présent.
-  5. **Action alignée** — LA chose concrète du jour. *La manifestation sans action crée de l'impuissance ; l'app t'oblige à agir.*
-- **Blocages** — identifie une croyance limitante → questionne → recadre → **libère par le tapping EFT guidé** (9 points, minuteur, diagramme).
-- **Affirmations** — bibliothèque par domaine, favoris, création perso, tirage du jour.
-- **Progrès** — série (streak), calendrier d'intensité, statistiques, export/import de sauvegarde.
+- **Matin (5 min)** : le thème du jour, puis *Voir* (souffle et visualisation), *Affirmer* (maintenir le cercle en disant sa phrase, 3 fois), *Agir* (un geste concret).
+- **Soir (1 min)** : le geste est-il fait ? Quelle preuve as-tu remarquée ?
+- **Jour 21** : le cercle se referme et ouvre le *livre des preuves*. Un jour manqué ne fait rien perdre : le cycle avance avec les rituels vécus, pas avec le calendrier.
+- **Quelque chose te bloque ?** : séance d'EFT guidée, intensité notée avant et après.
+- **Menu** : bibliothèque (369, écriture, affirmations, gratitude…), espace Émotion en bonus, sauvegarde, rappel dans le calendrier.
+
+Contenu des 21 jours : `js/parcours.js`. Personnage EFT : rendu 3D depuis `tools/eft-3d` (modèle MakeHuman, licence CC0).
 
 ---
 
