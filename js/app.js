@@ -94,7 +94,7 @@ function openSheet(html){
   $('#sheet-content').innerHTML = html;
   $('#sheet-backdrop').classList.add('open');
 }
-function closeSheet(){ $('#sheet-backdrop').classList.remove('open'); }
+function closeSheet(){ clearInterval(eftInt); $('#sheet-backdrop').classList.remove('open'); }
 $('#sheet-backdrop').addEventListener('click', e => { if (e.target.id==='sheet-backdrop') closeSheet(); });
 
 /* ------------------------------------------------------------- ring */
@@ -651,15 +651,15 @@ function eftFlow(belief, reframe){
     openSheet(`
       <div class="eyebrow center">Étape 2 · Tapping EFT · ${idx+1}/${pts.length}</div>
       <div class="eft-body">
-        ${eftDiagram(p.key)}
+        ${eftFigure(p.key)}
         <div class="eft-point">${p.name}</div>
         <div class="muted center" style="font-size:12.5px;max-width:260px">${p.hint}</div>
       </div>
       <div class="card"><div class="eft-phrase">« ${esc(phrase)} »</div></div>
       <div class="eft-timerbar"><div class="eft-timerfill" id="ebar"></div></div>
       <div class="row spread" style="margin-top:8px">
-        <span class="muted" style="font-size:12px">Ça avance tout seul · <span id="etimer">${SECS}</span>s</span>
-        <span class="muted" style="font-size:12px">Tapote ~7× en répétant à voix haute</span>
+        <span class="muted" style="font-size:12px">Suite dans <span id="etimer">${SECS}</span>s</span>
+        <span class="muted" style="font-size:12px">Tapote en répétant à voix haute</span>
       </div>
       <div class="btn-row" style="margin-top:14px">
         <button class="btn btn-ghost" id="epause">Pause</button>
@@ -702,52 +702,6 @@ function eftFlow(belief, reframe){
     $('#done').addEventListener('click', ()=>{ closeSheet(); toast('Blocage libéré ✦'); render(); });
   }
   renderPoint();
-}
-
-/* Diagramme EFT — visage + torse + main, points anatomiquement placés */
-function eftDiagram(active){
-  // positions réelles des 9 points (viewBox 120x164)
-  const P = {
-    th:[60,10],  eb:[49,40], se:[77,46], ue:[49,57], un:[60,66],
-    ch:[60,76], cb:[45,108], ua:[23,120], kc:[99,132],
-  };
-  const label = {th:'Sommet',eb:'Sourcil',se:'Coin œil',ue:'Sous l’œil',un:'Sous nez',ch:'Menton',cb:'Clavicule',ua:'Sous bras',kc:'Tranche main'};
-  const dots = Object.entries(P).map(([k,[x,y]])=>{
-    const on = k===active;
-    return `<g class="eft-dot ${on?'active':''}">
-      ${on?`<circle cx="${x}" cy="${y}" r="11" class="eft-halo"/>`:''}
-      <circle cx="${x}" cy="${y}" r="${on?6:4}" class="eft-pt"/>
-    </g>`;
-  }).join('');
-  const [ax,ay]=P[active]||[60,60];
-  return `<svg class="eft-diagram" viewBox="0 0 120 164" aria-label="Point : ${label[active]||''}">
-    <!-- épaules / torse -->
-    <path d="M6 164 C 6 128 26 116 42 112 L 78 112 C 94 116 114 128 114 164 Z"
-          fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
-    <!-- cou -->
-    <path d="M50 96 h20 v14 q-10 6 -20 0 z" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
-    <!-- oreilles -->
-    <ellipse cx="33" cy="52" rx="4" ry="7" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
-    <ellipse cx="87" cy="52" rx="4" ry="7" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
-    <!-- tête -->
-    <ellipse cx="60" cy="50" rx="27" ry="33" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
-    <!-- sourcils -->
-    <path d="M42 38 q7 -4 14 0" fill="none" stroke="var(--text-mut)" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M64 38 q7 -4 14 0" fill="none" stroke="var(--text-mut)" stroke-width="1.6" stroke-linecap="round"/>
-    <!-- yeux -->
-    <ellipse cx="49" cy="46" rx="4.5" ry="2.8" fill="none" stroke="var(--text-mut)" stroke-width="1.4"/>
-    <ellipse cx="71" cy="46" rx="4.5" ry="2.8" fill="none" stroke="var(--text-mut)" stroke-width="1.4"/>
-    <!-- nez -->
-    <path d="M60 50 v8 q-3 2 -5 0" fill="none" stroke="var(--text-mut)" stroke-width="1.4" stroke-linecap="round"/>
-    <!-- bouche -->
-    <path d="M52 70 q8 5 16 0" fill="none" stroke="var(--text-mut)" stroke-width="1.4" stroke-linecap="round"/>
-    <!-- main (tranche) pour karaté chop -->
-    <g transform="translate(92 118) rotate(18)">
-      <rect x="0" y="0" width="16" height="26" rx="7" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
-      <line x1="3" y1="7" x2="3" y2="20" stroke="var(--line)" stroke-width="1"/>
-    </g>
-    ${dots}
-  </svg>`;
 }
 
 /* -------------------------------------------------- AFFIRMATIONS */

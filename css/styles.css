@@ -375,11 +375,26 @@ textarea::placeholder, input::placeholder { color: var(--text-mut); }
   font-family: var(--serif); font-size: 26px; color: var(--gold); text-align:center;
 }
 .eft-phrase { text-align:center; font-size:17px; color: var(--text); padding: 0 8px; line-height:1.5; }
-.eft-diagram { width: 156px; height: auto; }
-.eft-pt { fill: var(--surface-2); stroke: var(--gold-deep); stroke-width: 1.2; transition:.2s var(--ease); }
-.eft-dot.active .eft-pt { fill: var(--gold); stroke: var(--gold-deep); }
-.eft-halo { fill: var(--gold); transform-origin: center; animation: eftpulse 1.3s ease-in-out infinite; }
-@keyframes eftpulse { 0%,100%{ opacity:.14; } 50%{ opacity:.42; } }
+.eft-figure { width: min(100%, 320px); max-height: 32dvh; height: auto; display:block; border-radius: 22px;
+  background: radial-gradient(circle at 50% 38%, #fffdf8, #f3ead8 92%); border:1px solid var(--line); animation: fade .5s var(--ease); }
+.eft-figure path { stroke-linecap: round; stroke-linejoin: round; }
+.ef-skin { fill:#fbf3e4; } .ef-shade { fill:#ead9bb; opacity:.55; } .ef-cheek { fill:#ead9bb; opacity:.4; }
+.ef-l { fill:none; stroke:#5a4a31; stroke-width:1.5; }
+.ef-s { fill:none; stroke:#7d6743; stroke-width:1.1; }
+.ef-f { fill:none; stroke:#b39a6e; stroke-width:.85; }
+.ef-hair { fill:#5a4a31; } .ef-hl { fill:none; stroke:#a58a5a; stroke-width:.7; opacity:.75; }
+.ef-brow { fill:#5a4a31; } .ef-lid { fill:#efdfc3; opacity:.6; }
+.ef-lash { fill:none; stroke:#3d3222; stroke-width:1.7; } .ef-lash.thin { stroke-width:1; }
+.ef-lip { fill:#dab48f; } .ef-lip2 { fill:#e6c8a8; }
+.ef-dot { fill: var(--gold); opacity:.45; }
+.ef-zone { fill:none; stroke: var(--gold); stroke-width:12; opacity:.28; }
+.ef-core { fill: var(--gold); stroke:#fff; stroke-width:2; }
+.ef-ring { fill: rgba(197,160,89,.22); stroke: var(--gold-2); stroke-width:1.4; }
+.ef-mark.twin { opacity:.5; }
+.ef-wave { fill:none; stroke: var(--gold-2); stroke-width:1.6; animation: eftwave 1.6s ease-out infinite; }
+.ef-wave.w2 { animation-delay:.8s; }
+@keyframes eftwave { from { transform:scale(.7); opacity:.8; } to { transform:scale(2.3); opacity:0; } }
+@media (prefers-reduced-motion: reduce) { .ef-wave { animation:none; opacity:0; } .imm-glyph { animation:none; } }
 .eft-timerbar { height:6px; background: var(--surface-2); border-radius:999px; overflow:hidden; margin-top:14px; }
 .eft-timerfill { height:100%; width:0; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); transition: width 1s linear; border-radius:999px; }
 .progress-dots { display:flex; gap:7px; justify-content:center; margin: 14px 0; }
