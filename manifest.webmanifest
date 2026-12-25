@@ -1,17 +1,16 @@
 {
   "name": "Manifestation",
   "short_name": "Manifest",
-  "description": "Crée ta réalité. Vision, rituels quotidiens, libération des blocages inconscients.",
+  "description": "Une seule intention. Cinq minutes par jour. Vingt et un jours.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ede5d4",
-  "theme_color": "#ede5d4",
+  "background_color": "#15120e",
+  "theme_color": "#15120e",
   "categories": ["lifestyle", "health", "productivity"],
   "lang": "fr",
   "icons": [
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }

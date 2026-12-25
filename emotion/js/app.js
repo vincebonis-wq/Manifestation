@@ -62,7 +62,7 @@ const BG_THEMES = {
 };
 
 const PALETTES = {
-  or:      { nm: 'Or',      sw: '#B4924E', accent: '#B4924E', deep: '#8C6E37', soft: '#EFE6D0', glow: 'rgba(180,146,78,.20)' },
+  or:      { nm: 'Or',      sw: '#B48A43', accent: '#B48A43', deep: '#8E6829', soft: '#EFE6D0', glow: 'rgba(180,146,78,.20)' },
   sauge:   { nm: 'Sauge',   sw: '#7FA89A', accent: '#7FA89A', deep: '#5E8578', soft: '#E6EFEA', glow: 'rgba(127,168,154,.18)' },
   brume:   { nm: 'Brume',   sw: '#84A9B5', accent: '#84A9B5', deep: '#5F8894', soft: '#E5EEF1', glow: 'rgba(132,169,181,.18)' },
   lavande: { nm: 'Lavande', sw: '#A198C6', accent: '#A198C6', deep: '#7E74A6', soft: '#ECE9F3', glow: 'rgba(161,152,198,.18)' },

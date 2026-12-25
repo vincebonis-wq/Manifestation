@@ -121,7 +121,7 @@ const SYNC_LABEL = { off:'Local', connecting:'Connexion…', online:'Synchronis�
 function header(){
   const hash=location.hash.replace(/^#/,'')||'/', root=['/','/intention','/chemin'].includes(hash);
   return `<div class="topbar">
-    ${root?`<a class="brand" href="#/"><div class="mark">${ouroborosSVG(22)}</div><div class="name">Manifestation</div></a>`:`<a class="back" href="${hash.startsWith('/ritual/')||['/affirmations','/desires','/vision','/progress'].includes(hash)?'#/plus':'#/'}">‹ Retour</a>`}
+    ${root?`<a class="brand" href="#/">${LOGO()}<div class="name">Manifestation</div></a>`:`<a class="back" href="${hash.startsWith('/ritual/')||['/affirmations','/desires','/vision','/progress'].includes(hash)?'#/plus':'#/'}">‹ Retour</a>`}
     <button class="menu-btn" data-menu aria-label="Menu"><span></span><span></span></button>
   </div>`;
 }
@@ -156,14 +156,14 @@ const shortDate = k => { const d=keyDate(k); return `${d.getDate()} ${FR_MON[d.g
 
 // chaque ligne écrite par la personne tient sur une ligne quand c'est possible
 function wheelSize(t){
-  const long=Math.max(...t.split('\n').map(l=>l.length)), one=238/(long*.58);
-  return Math.min(22, Math.max(one>=14.5?one:0, fitSize(t,[19,17,15.5,14,13]))).toFixed(1);
+  const long=Math.max(...t.split('\n').map(l=>l.length)), one=205/(long*.52);
+  return (one>=13.5 ? Math.min(20,one) : fitSize(t,[17.5,15.5,14.5,13.5,12.5])).toFixed(1);
 }
 /* anneau de 21 segments */
 function wheel(done, current){
   const R=138, C=150, gap=3.2, step=360/LEN;
   const pt = a => { const r=(a-90)*Math.PI/180; return `${(C+R*Math.cos(r)).toFixed(2)} ${(C+R*Math.sin(r)).toFixed(2)}`; };
-  return `<svg viewBox="0 0 300 300" aria-hidden="true">${Array.from({length:LEN},(_,i)=>
+  return `<img class="eclipse" src="img/occult.webp" alt="" style="--p:${(done/LEN).toFixed(2)}"><svg viewBox="0 0 300 300" aria-hidden="true">${Array.from({length:LEN},(_,i)=>
     `<path class="seg ${i<done?'on':''} ${i===current?'now':''}" style="--i:${i}" d="M${pt(i*step+gap/2)} A${R} ${R} 0 0 1 ${pt((i+1)*step-gap/2)}"/>`).join('')}</svg>`;
 }
 
@@ -193,7 +193,7 @@ function viewHome(){
   app.innerHTML = `${header()}
     <main class="today fade-in">
       <div class="today-date">${prettyDate()}</div>
-      <button class="wheel" data-go="intention" aria-label="Relire mon intention en plein écran">${wheel(T.done, T.rec.m||T.over?-1:T.n-1)}<span class="wheel-in">${inner}</span></button>
+      <button class="wheel" style="--p:${(T.done/LEN).toFixed(2)}" data-go="intention" aria-label="Relire mon intention en plein écran">${wheel(T.done, T.rec.m||T.over?-1:T.n-1)}<span class="wheel-in">${inner}</span></button>
       ${cta?`<button class="btn btn-gold btn-block btn-main" data-go="${cta[0]}">${cta[1]}</button><div class="today-note">${note}</div>`:''}
       ${below}
       ${T.done||T.rec.m?`<a class="unblock" href="#/blocks"><span><b>Quelque chose te bloque ?</b><small>Libère-le en deux minutes</small></span><i>›</i></a>`:''}
@@ -206,7 +206,7 @@ function viewHome(){
 let player = null;
 function openPlayer(onQuit){
   closePlayer();
-  const el = document.createElement('div'); el.id='player'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true');
+  const el = document.createElement('div'); el.id='player'; el.className='night'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true');
   el.innerHTML = `<div class="pl-top"><div class="pl-steps"></div><button class="pl-x" aria-label="Quitter">✕</button></div><div class="pl-body"></div>`;
   document.body.appendChild(el); document.body.classList.add('locked');
   player = { el, timers:[], body:$('.pl-body',el) };
@@ -313,7 +313,7 @@ function ritualMorning(){
 
   const fin = () => {
     const n=doneKeys(cycle()).length;
-    const b = scene(`<div class="wheel done">${wheel(n,n-1)}<span class="wheel-in"><span class="eyebrow">Jour</span><span class="big-n">${n}</span></span></div>
+    const b = scene(`<div class="wheel done" style="--p:${(n/LEN).toFixed(2)}">${wheel(n,n-1)}<span class="wheel-in"><span class="eyebrow">Jour</span><span class="big-n">${n}</span></span></div>
       <h2 class="pl-h2">${n===1?'Le cercle est ouvert':n===LEN?'Le cercle se referme':n%7===0?`Semaine « ${weekName(n)} » accomplie`:"C'est posé"}</h2>
       <p class="pl-lead">Va vivre ta journée. Ce soir, tu noteras une preuve, même minuscule, que ça avance.</p>
       <button class="btn btn-gold btn-block btn-main" data-end>À ce soir</button>
@@ -380,7 +380,7 @@ function tuto(from=0){
   openPlayer(()=>{ S.onboarded=true; save(); render(); });
   const go = n => {
     if (n===0) {
-      const b=scene(`<div class="tuto-mark">${ouroborosSVG(120)}</div><h1 class="pl-title">Manifestation</h1>
+      const b=scene(`<div class="tuto-mark">${LOGO(1)}</div><h1 class="pl-title">Manifestation</h1>
         <p class="pl-lead">Une seule intention.<br>Cinq minutes par jour.<br>Vingt et un jours pour la rendre réelle dans ta vie.</p>
         <button class="btn btn-gold btn-block btn-main" data-n>Commencer</button>`,0,N);
       $('[data-n]',b).addEventListener('click',()=>go(1));
@@ -487,9 +487,9 @@ function viewCompte(){
 
 function immerse(){
   if (!S.vision) { editVisionSheet(); return; }
-  const el = document.createElement('div'); el.id='immersion';
+  const el = document.createElement('div'); el.id='immersion'; el.className='night';
   el.innerHTML = `
-    <div class="imm-glyph">${ouroborosSVG(220)}</div>
+    <div class="imm-glyph">${LOGO(1)}</div>
     <button class="imm-close" aria-label="Fermer">✕</button>
     <div class="imm-inner">
       <div class="altar-orn"><span class="l"></span><i>❖</i><span class="r"></span></div>
@@ -1195,17 +1195,10 @@ function traduireErreur(e){
 
 /* -------------------------------------------------- AUTH GATE (comptes partagés) */
 let gateMode = 'signin';   // 'signin' | 'signup'
-function ouroborosSVG(size=64){
-  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">
-    <path d="M50 12 A38 38 0 1 1 39 14" fill="none" stroke="var(--gold-2)" stroke-width="6.5" stroke-linecap="round"/>
-    <path d="M39 14 q-11 -2 -16 6 q7 2 9 8 q5 -7 15 -6 q2 -5 -8 -8 z" fill="var(--gold-2)"/>
-    <circle cx="30.5" cy="20.5" r="1.9" fill="#14100a"/>
-    <path d="M0 -13 C2 -4 4 -2 13 0 C4 2 2 4 0 13 C-2 4 -4 2 -13 0 C-4 -2 -2 -4 0 -13 Z" transform="translate(50 54)" fill="var(--gold)"/>
-  </svg>`;
-}
+const LOGO = big => `<img src="img/occult${big?'':'-s'}.webp" alt="" width="${big?640:140}" height="${big?590:129}">`;
 function gateShell(inner){
   return `<div class="gate-card fade-in">
-    <div class="gate-mark">${ouroborosSVG(72)}</div>
+    <div class="gate-mark">${LOGO(1)}</div>
     <h1 class="gate-title">Manifestation</h1>
     <div class="gate-sub">Crée ta réalité. Chaque compte est privé.</div>
     ${inner}
@@ -1218,7 +1211,7 @@ function paintGate(){
   let gate = $('#gate'), nav = $('#nav');
   if (!show) { if (gate) gate.remove(); if (nav) nav.hidden = false; return; }
   if (nav) nav.hidden = true;
-  if (!gate) { gate = document.createElement('div'); gate.id = 'gate'; document.body.appendChild(gate); }
+  if (!gate) { gate = document.createElement('div'); gate.id = 'gate'; gate.className = 'night'; document.body.appendChild(gate); }
 
   if (st === 'connecting') { gate.innerHTML = gateShell(`<div class="gate-load">Connexion…</div>`); return; }
 
@@ -1275,6 +1268,8 @@ function render(){
     default:              viewHome();
   }
   const tab = '/'+(seg1||'');
+  document.body.classList.toggle('on-night', tab==='/');
+  $('meta[name=theme-color]').content = tab==='/' ? '#1d1914' : '#faf7f2';
   $$('#nav a').forEach(a=>{ const on=a.dataset.tab===tab; a.classList.toggle('active',on); on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'); });
 }
 

@@ -1,17 +1,21 @@
+@font-face { font-family:'Inter'; font-weight:300 800; font-display:swap; src:url('../../fonts/inter-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family:'Inter'; font-weight:300 800; font-display:swap; src:url('../../fonts/inter-latin-ext.woff2') format('woff2'); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family:'Cinzel'; font-weight:400 800; font-display:swap; src:url('../../fonts/cinzel-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family:'Cinzel'; font-weight:400 800; font-display:swap; src:url('../../fonts/cinzel-latin-ext.woff2') format('woff2'); unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 /* ===== Travail émotionnel — DA OCCULT (registre soin) =====
-   Ivoire + accent sauge/teal · Cinzel (titres) + Poppins (corps) */
+   Ivoire + accent sauge/teal · Cinzel (titres) + Inter (corps) */
 
 :root{
-  --bg:        #F8F4EC;   /* ivoire adouci */
-  --bg-soft:   #FCFAF4;
-  --surface:   #FFFDFA;
-  --surface-2: #F1ECE0;
-  --ink:       #423E37;   /* encre douce (moins dure que le noir) */
-  --ink-soft:  #7C766B;
+  --bg:        #FAF7F2;   /* ivoire adouci */
+  --bg-soft:   #FFFDF8;
+  --surface:   #FFFDF8;
+  --surface-2: #F2EADC;
+  --ink:       #1A1712;   /* encre douce (moins dure que le noir) */
+  --ink-soft:  #5F574A;
   --line:      #EAE2D5;
   /* accent — DA OCCULT (or) par défaut, surchargé par le sélecteur */
-  --accent:      #B4924E;
-  --accent-deep: #8C6E37;
+  --accent:      #A67D33;
+  --accent-deep: #8E6829;
   --accent-soft: #EFE6D0;
   --accent-glow: rgba(180,146,78,.20);
   --danger:    #B57468;
@@ -24,7 +28,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{
-  font-family:'Poppins',system-ui,-apple-system,sans-serif;
+  font-family:'Inter',system-ui,-apple-system,sans-serif;
   background:var(--bg);
   color:var(--ink);
   font-size:calc(16px * var(--tscale));
@@ -33,7 +37,7 @@ body{
   min-height:100vh;
   min-height:100dvh;
 }
-h1,h2,h3,.serif{font-family:'Cinzel',serif;font-weight:600;letter-spacing:.02em;line-height:1.25}
+h1,h2,h3,.serif{font-family:'Cinzel',serif;font-weight:700;letter-spacing:.02em;line-height:1.25}
 h1{font-size:1.7em;margin:0}
 h2{font-size:1.3em;margin:0 0 .4em}
 h3{font-size:1.05em;margin:0 0 .3em}
@@ -56,7 +60,7 @@ button{font-family:inherit}
 /* ---- Topbar ---- */
 .topbar{
   position:sticky;top:0;z-index:20;
-  background:var(--topbar,rgba(248,244,236,.86));backdrop-filter:blur(10px);
+  background:var(--topbar,rgba(250,247,242,.9));backdrop-filter:blur(10px);
   border-bottom:1px solid var(--line);
   display:flex;align-items:center;gap:12px;
   padding:14px 18px;margin:0 -18px 8px;
@@ -78,7 +82,7 @@ button{font-family:inherit}
   border:none;border-radius:12px;padding:12px 20px;font-size:.95em;font-weight:500;
   cursor:pointer;transition:.15s;text-decoration:none;
 }
-.btn.primary{background:var(--accent);color:#fff;box-shadow:0 4px 14px var(--accent-glow)}
+.btn.primary{background:linear-gradient(180deg,rgba(255,255,255,.22),transparent 60%),var(--accent);color:#1a1712;font-weight:700;box-shadow:0 4px 14px var(--accent-glow)}
 .btn.primary:hover{background:var(--accent-deep)}
 .btn.ghost{background:transparent;color:var(--accent-deep);border:1px solid var(--line)}
 .btn.ghost:hover{border-color:var(--accent)}
@@ -120,7 +124,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);
 }
 .modcard:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 6px 20px var(--accent-glow)}
 .modcard .ic{font-size:1.6em;line-height:1}
-.modcard .nm{font-family:'Cinzel',serif;font-weight:600;font-size:1.02em}
+.modcard .nm{font-family:'Cinzel',serif;font-weight:700;font-size:1.02em}
 .modcard .ds{font-size:.82em;color:var(--ink-soft);line-height:1.45}
 
 /* ---- View header ---- */
@@ -149,7 +153,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .pillars{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:8px}
 @media(max-width:520px){.pillars{grid-template-columns:1fr}}
 .pillar{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg-soft)}
-.pillar .pt{font-family:'Cinzel',serif;font-weight:600;font-size:.95em;margin-bottom:4px}
+.pillar .pt{font-family:'Cinzel',serif;font-weight:700;font-size:.95em;margin-bottom:4px}
 .pillar .pd{font-size:.8em;color:var(--ink-soft)}
 
 /* ---- Breathing ---- */
@@ -221,7 +225,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .objective:hover{border-color:var(--accent)}
 .objective .obj-label{font-size:.72em;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-deep);margin-bottom:6px;font-weight:600}
 .objective .obj-text{font-family:'Cinzel',serif;font-size:1.25em;color:var(--ink);line-height:1.35;white-space:pre-wrap}
-.objective .obj-text.empty{color:var(--ink-soft);font-family:'Poppins',sans-serif;font-size:1em;font-style:italic}
+.objective .obj-text.empty{color:var(--ink-soft);font-family:'Inter',sans-serif;font-size:1em;font-style:italic}
 .objective .obj-edit{position:absolute;top:14px;right:16px;color:var(--accent-deep);opacity:.5;font-size:.9em}
 
 /* ---- Sélecteur de couleurs ---- */
@@ -268,7 +272,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 }
 .themecard:hover{border-color:var(--accent);transform:translateY(-2px)}
 .themecard .tic{font-size:1.5em;line-height:1;flex:none}
-.themecard .tn{font-family:'Cinzel',serif;font-weight:600;font-size:.95em;margin-bottom:2px}
+.themecard .tn{font-family:'Cinzel',serif;font-weight:700;font-size:.95em;margin-bottom:2px}
 .themecard .td{font-size:.78em;color:var(--ink-soft);line-height:1.4}
 .themecard .done-badge{font-size:.7em;color:var(--accent-deep);margin-top:4px}
 
@@ -317,11 +321,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .check.on .box{background:var(--accent);border-color:var(--accent)}
 .step-block{margin-bottom:18px}
 .step-block .sb-num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-family:'Cinzel',serif;font-size:.85em;margin-right:8px}
-.step-block .sb-title{font-family:'Cinzel',serif;font-weight:600;font-size:1em}
+.step-block .sb-title{font-family:'Cinzel',serif;font-weight:700;font-size:1em}
 
 /* ==== Encarts pédagogiques (comprendre / ombre / Jung / se connecter) ==== */
 .teach{border-left:3px solid var(--accent);background:var(--bg-soft);border-radius:0 12px 12px 0;padding:13px 16px;margin:12px 0;font-size:.9em;line-height:1.7}
-.teach .tl{font-family:'Cinzel',serif;font-weight:600;font-size:.82em;letter-spacing:.04em;color:var(--accent-deep);display:block;margin-bottom:5px;text-transform:uppercase}
+.teach .tl{font-family:'Cinzel',serif;font-weight:700;font-size:.82em;letter-spacing:.04em;color:var(--accent-deep);display:block;margin-bottom:5px;text-transform:uppercase}
 .teach.jung{border-left-color:#9b8fc4}
 .teach.jung .tl{color:#8073b0}
 .teach.hides{border-left-color:var(--danger)}
@@ -333,7 +337,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .teach.connect{border-left-color:var(--accent-deep)}
 /* La vérité plus douce (reframe) */
 .reframe{background:var(--accent-soft);border-radius:12px;padding:14px 16px;margin:14px 0 2px}
-.reframe .tl{font-family:'Cinzel',serif;font-weight:600;font-size:.82em;letter-spacing:.04em;color:var(--accent-deep);display:block;margin-bottom:5px;text-transform:uppercase}
+.reframe .tl{font-family:'Cinzel',serif;font-weight:700;font-size:.82em;letter-spacing:.04em;color:var(--accent-deep);display:block;margin-bottom:5px;text-transform:uppercase}
 .reframe > div:last-child{font-family:'Cinzel',serif;color:var(--accent-deep);font-size:1.02em;line-height:1.4}
 /* Sélecteur d'apparence */
 .picker-lbl{font-size:.78em;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-soft);text-align:center;margin-bottom:8px;font-weight:600}
@@ -394,7 +398,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .direction:hover{border-color:var(--accent)}
 .direction .dir-label{font-size:.7em;letter-spacing:.22em;text-transform:uppercase;color:var(--accent-deep);margin-bottom:12px;font-weight:600}
 .direction .dir-text{font-family:'Cinzel',serif;font-size:1.5em;line-height:1.35;color:var(--ink)}
-.direction .dir-text.empty{font-family:'Poppins',sans-serif;font-size:1em;font-style:italic;color:var(--ink-soft)}
+.direction .dir-text.empty{font-family:'Inter',sans-serif;font-size:1em;font-style:italic;color:var(--ink-soft)}
 .direction .dir-edit{position:absolute;top:14px;right:16px;color:var(--accent-deep);opacity:.45;font-size:.9em}
 
 /* Carte focus */
@@ -406,7 +410,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .focus-card:hover{border-color:var(--accent);transform:translateY(-2px)}
 .focus-card .fc-ic{font-size:2em;line-height:1;flex:none}
 .focus-card .fc-body{flex:1;min-width:0}
-.focus-card .fc-name{font-family:'Cinzel',serif;font-weight:600;font-size:1.1em}
+.focus-card .fc-name{font-family:'Cinzel',serif;font-weight:700;font-size:1.1em}
 .focus-card .fc-desc{font-size:.84em;color:var(--ink-soft);line-height:1.4}
 .focus-card .fc-meta{font-size:.75em;color:var(--accent-deep);margin-top:4px}
 .focus-card .fc-go{font-size:.85em;color:var(--accent-deep);font-weight:600;flex:none}
@@ -422,7 +426,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .streak-card:hover{border-color:var(--accent)}
 .streak-card .sc-flame{font-size:1.7em;flex:none}
 .streak-card .sc-body{flex:1;min-width:0}
-.streak-card .sc-num{font-family:'Cinzel',serif;font-weight:600;font-size:1.15em}
+.streak-card .sc-num{font-family:'Cinzel',serif;font-weight:700;font-size:1.15em}
 .streak-card .sc-sub{font-size:.8em;color:var(--ink-soft)}
 .streak-week{display:flex;gap:5px;flex:none}
 .streak-week .sd{width:22px;height:22px;border-radius:7px;background:var(--surface-2);display:flex;align-items:center;justify-content:center}
@@ -444,7 +448,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .teach.converge{border-left-color:var(--accent)}
 .teach.converge .tl{color:var(--accent-deep)}
 .situ-step{margin-bottom:16px}
-.situ-label{display:flex;align-items:center;gap:9px;font-family:'Cinzel',serif;font-weight:600;font-size:.92em;margin-bottom:7px;line-height:1.3}
+.situ-label{display:flex;align-items:center;gap:9px;font-family:'Cinzel',serif;font-weight:700;font-size:.92em;margin-bottom:7px;line-height:1.3}
 .situ-n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent-deep);display:flex;align-items:center;justify-content:center;font-size:.8em}
 
 /* ============================================================
@@ -500,7 +504,7 @@ img,svg{max-width:100%}
    v9 — Blocs dépliables (En savoir plus / approches)
    ============================================================ */
 .more{border:1px solid var(--line);border-radius:12px;margin-top:14px;background:var(--bg-soft);overflow:hidden}
-.more>summary{cursor:pointer;padding:13px 16px;font-family:'Cinzel',serif;font-weight:600;font-size:.9em;
+.more>summary{cursor:pointer;padding:13px 16px;font-family:'Cinzel',serif;font-weight:700;font-size:.9em;
   color:var(--accent-deep);list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .more>summary::-webkit-details-marker{display:none}
 .more>summary::after{content:'⌄';font-size:1.2em;transition:transform .2s;opacity:.7}
@@ -508,7 +512,7 @@ img,svg{max-width:100%}
 .more>.more-body{padding:2px 16px 16px}
 .more>.more-body>.teach:first-child{margin-top:4px}
 
-.approach-head{font-family:'Cinzel',serif;font-weight:600;font-size:.85em;color:var(--accent-deep);margin:16px 0 6px}
+.approach-head{font-family:'Cinzel',serif;font-weight:700;font-size:.85em;color:var(--accent-deep);margin:16px 0 6px}
 .approach{border:1px solid var(--line);border-radius:10px;margin:8px 0;background:var(--surface);overflow:hidden}
 .approach>summary{cursor:pointer;padding:11px 14px;font-size:.9em;list-style:none;display:flex;align-items:center;gap:6px}
 .approach>summary::-webkit-details-marker{display:none}
@@ -537,7 +541,7 @@ textarea::placeholder,input::placeholder{font-size:.85em;line-height:1.45;opacit
 .plan-row .plan-v{text-align:right;font-weight:500}
 .plan-practice{margin-top:12px;font-size:.9em;line-height:1.6}
 .plan-practice .plan-k{color:var(--ink-soft);font-size:.85em}
-.journal-day{font-family:'Cinzel',serif;font-weight:600;font-size:.9em;color:var(--accent-deep);text-transform:capitalize;margin:18px 2px 8px}
+.journal-day{font-family:'Cinzel',serif;font-weight:700;font-size:.9em;color:var(--accent-deep);text-transform:capitalize;margin:18px 2px 8px}
 
 /* ---- Sélecteur d'espace (Manifestation ↔ Émotion, même site) ---- */
 .space-switch{

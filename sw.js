@@ -1,5 +1,5 @@
 /* Service worker — network-first for app shell (mises à jour immédiates) */
-const CACHE = 'manifest-v16';
+const CACHE = 'manifest-v17';
 const ASSETS = [
   './',
   './index.html',
@@ -20,7 +20,10 @@ const ASSETS = [
   './js/sync.js',
   './js/app.js',
   './manifest.webmanifest',
-  './icons/icon.svg',
+  './img/occult.webp',
+  './img/occult-s.webp',
+  './fonts/cinzel-latin.woff2',
+  './fonts/inter-latin.woff2',
   './icons/icon-192.png',
   './icons/icon-512.png',
 ];
