@@ -1,5 +1,5 @@
 /* Service worker — network-first for app shell (mises à jour immédiates) */
-const CACHE = 'manifest-v17';
+const CACHE = 'manifest-v18';
 const ASSETS = [
   './',
   './index.html',

@@ -13,6 +13,7 @@ PWA installable sur **Mac** et **iPhone**, fonctionne **hors-ligne**, données 1
 - **Soir (1 min)** : le geste est-il fait ? Quelle preuve as-tu remarquée ?
 - **Jour 21** : le cercle se referme et ouvre le *livre des preuves*. Un jour manqué ne fait rien perdre : le cycle avance avec les rituels vécus, pas avec le calendrier.
 - **Quelque chose te bloque ?** : séance d'EFT guidée, intensité notée avant et après.
+- **Banque** : banque imaginaire pour visualiser. Comptes, livrets et rentrées d'argent (mensuelles ou ponctuelles) librement réglables ; chaque rentrée crédite son compte à sa date.
 - **Menu** : bibliothèque (369, écriture, affirmations, gratitude…), espace Émotion en bonus, sauvegarde, rappel dans le calendrier.
 
 Contenu des 21 jours : `js/parcours.js`. Personnage EFT : rendu 3D depuis `tools/eft-3d` (modèle MakeHuman, licence CC0).

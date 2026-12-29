@@ -45,6 +45,7 @@ const DEFAULT = {
   days: {},          // dateKey -> { rituals:{}, gratitude:[], scripting:'', action:'', m369:0, frequency:null }
   blocks: [],        // {id, ts, belief, reframe, before, after}
   cycles: [],        // {id, start, closed?, intention?, days:{dateKey:{m, theme, action, e, done, proof}}}
+  bank: null,        // {hide, accounts:[{id,name,amount}], moves:[{id,label,amount,every:'month'|'once',day,date,acc,since}]}  (fictif)
   onboarded: false,
   mute: false,
   createdAt: Date.now(),
@@ -119,7 +120,7 @@ function ring(pct){
 
 const SYNC_LABEL = { off:'Local', connecting:'Connexion…', online:'Synchronisé', 'signed-out':'Non connecté', error:'Erreur sync' };
 function header(){
-  const hash=location.hash.replace(/^#/,'')||'/', root=['/','/intention','/chemin'].includes(hash);
+  const hash=location.hash.replace(/^#/,'')||'/', root=['/','/intention','/chemin','/banque'].includes(hash);
   return `<div class="topbar">
     ${root?`<a class="brand" href="#/">${LOGO()}<div class="name">Manifestation</div></a>`:`<a class="back" href="${hash.startsWith('/ritual/')||['/affirmations','/desires','/vision','/progress'].includes(hash)?'#/plus':'#/'}">‹ Retour</a>`}
     <button class="menu-btn" data-menu aria-label="Menu"><span></span><span></span></button>
@@ -461,6 +462,165 @@ function viewChemin(){
     if(!k){ toast(i===keys.length&&!T.rec.m?`Aujourd'hui : ${d.t}`:'Ce jour s\'ouvrira en son temps'); return; }
     const r=c.days[k]; openSheet(`<div class="eyebrow">Jour ${i+1} · ${shortDate(k)}</div><h2 class="pl-h2" style="text-align:left">${d.t}</h2><p class="soft">${d.p}</p>
       <div class="proof"><small>Mon geste${r.done?' · tenu':''}</small><p>${esc(r.action)}</p></div>${r.proof?`<div class="proof"><small>Ma preuve</small><p>${esc(r.proof)}</p></div>`:''}`); }));
+}
+
+/* -------------------------------------------------- MA BANQUE (support de visualisation, fictif)
+   Solde affiché = montant saisi + rentrées tombées depuis. m.since = dernier jour déjà compris dans le montant saisi. */
+const BANK_TYPES = ['Compte courant','Compte pro','Livret A','LDDS','Assurance vie','PEA','PEL','Épargne','Immobilier'];
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const eur = (n,dec=2) => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:dec,maximumFractionDigits:dec}).format(n);
+const parseEur = s => { const n=parseFloat(String(s).replace(/[^\d,.]/g,'').replace(',','.')); return isFinite(n)?Math.min(Math.round(n*100)/100, 1e12):0; };
+const groupEur = s => { let [a,...b]=String(s).replace(/[^\d,.]/g,'').replace(/\./g,',').split(','); a=a.replace(/^0+(?=\d)/,'').slice(0,12).replace(/\B(?=(\d{3})+$)/g,' '); return b.length?`${a||0},${b.join('').slice(0,2)}`:a; };
+const inputEur = n => n?groupEur(String(n)):'';
+const addDays = (k,n) => { const d=keyDate(k); d.setDate(d.getDate()+n); return dateKey(d); };
+const monthEnd = i => { const d=new Date(); return dateKey(new Date(d.getFullYear(), d.getMonth()+i+1, 0)); };
+
+// dates d'une rentrée dans ]from, to]
+function occurs(m, from, to){
+  if (m.every!=='month') return m.date>from && m.date<=to ? [m.date] : [];
+  const out=[], a=keyDate(from), b=keyDate(to);
+  for (let d=new Date(a.getFullYear(),a.getMonth(),1); d<=b; d.setMonth(d.getMonth()+1)) {
+    const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(), k=dateKey(new Date(d.getFullYear(),d.getMonth(),Math.min(m.day,last)));
+    if (k>from && k<=to) out.push(k);
+  }
+  return out;
+}
+const credited = m => m.amount*occurs(m, m.since||'0000-01-01', TODAY).length;
+const accMoves = a => S.bank.moves.filter(m=>m.acc===a.id);
+const balance  = a => a.amount + accMoves(a).reduce((t,m)=>t+credited(m),0);
+const bankTotal = () => S.bank.accounts.reduce((t,a)=>t+balance(a),0);
+// passé reconstitué pour la courbe : ramené à l'échelle du solde s'il ne peut pas porter 12 mois de rentrées
+const totalAt = k => S.bank.accounts.reduce((t,a)=>{
+  const sum=from=>accMoves(a).reduce((s,m)=>s+m.amount*occurs(m,from,TODAY).length,0), b=balance(a), all=sum(monthEnd(-11));
+  return t + b - sum(k)*(all>b*.85 ? b*.85/all : 1); },0);
+const bankFlow = (from,to) => S.bank.moves.flatMap(m=>occurs(m,from,to).map(k=>({k,m}))).sort((x,y)=>x.k<y.k?-1:1);
+// fige un nouveau solde : ce qui est déjà tombé est compris dedans
+function setBalance(a, v){ a.amount=v; accMoves(a).forEach(m=>{ if(m.every==='month') m.since=TODAY; else if(m.date<=TODAY) m.since=m.date; else m.since=''; }); }
+
+function bindMoney(root){ $$('[data-eur]',root).forEach(i=>i.addEventListener('input',()=>{ i.value=groupEur(i.value); })); }
+const eurField = (id,l,v,ph) => `<label class="field"><span class="lbl">${l}</span><span class="eur"><input type="text" inputmode="decimal" autocomplete="off" data-eur id="${id}" value="${inputEur(v)}" placeholder="${ph}"><i>€</i></span></label>`;
+// suppression en deux touches
+function bindDelete(b, f){ let armed; b.addEventListener('click',()=>{ if(armed) return f(); armed=true; b.textContent='Toucher encore pour supprimer'; }); }
+
+function viewBank(){
+  if (!S.bank) return bankSetup();
+  const B=S.bank, tot=bankTotal(), hid=B.hide, m=(n,d)=>hid?'••••••':eur(n,d);
+  const done=bankFlow(monthEnd(-4),TODAY).reverse(), next=bankFlow(TODAY,addDays(TODAY,31)), month=bankFlow(monthEnd(-1),TODAY).reduce((t,x)=>t+x.m.amount,0);
+  const [main,...rest]=B.accounts, whole=hid?'••••••':eur(tot).replace(/,\d\d/,''), cents=hid?'':eur(tot).match(/,\d\d/)[0];
+  const row=(x,soon)=>`<button class="b-row" data-m="${x.m.id}"><span><b>${esc(x.m.label)}</b><small>${x.k===TODAY?"Aujourd'hui":shortDate(x.k)} · ${esc(B.accounts.find(a=>a.id===x.m.acc).name)}</small></span><em class="${soon?'soon':'in'}">${hid?'••••':'+'+eur(x.m.amount)}</em></button>`;
+  app.innerHTML=`${header()}<main class="page bank fade-in">
+    <div class="b-hero"><div class="eyebrow">Mon patrimoine</div>
+      <h1 class="b-total" aria-label="${hid?'Montant masqué':eur(tot)}" style="--n:${whole.length+2}"><span id="b-n">${whole.replace(/\s?€/,'')}</span><small>${cents}${hid?'':' €'}</small></h1>
+      <p class="b-month">${month?`<b>+${m(month,0)}</b> reçus ce mois-ci`:'Ta prochaine rentrée arrive'}</p>
+      <button class="b-eye" id="b-h">${hid?'Afficher':'Masquer'} les montants</button></div>
+    ${hid?'':bankChart()}
+    <button class="b-card" data-a="${main.id}"><span class="b-card-t"><b>${esc(main.name)}</b>${LOGO()}</span><span><small>Solde disponible</small><strong>${m(balance(main))}</strong></span></button>
+    ${rest.length?`<h2 class="page-h">Épargne et placements</h2><div class="b-list">${rest.map(a=>`<button class="b-row" data-a="${a.id}"><span><b>${esc(a.name)}</b>${balance(a)/tot>=.005?`<small>${Math.round(balance(a)/tot*100)} % du total</small>`:''}</span><em>${m(balance(a))}</em></button>`).join('')}</div>`:''}
+    <button class="pl-link b-add" id="b-a">Ajouter un compte</button>
+    <button class="btn btn-gold btn-block btn-main" id="b-m">Ajouter une rentrée d'argent</button>
+    ${next.length?`<h2 class="page-h">À venir</h2><div class="b-list">${next.slice(0,6).map(x=>row(x,1)).join('')}</div>`:''}
+    <h2 class="page-h">Dernières rentrées</h2>${done.length?`<div class="b-list">${done.slice(0,10).map(x=>row(x)).join('')}</div>`:'<p class="empty">Ajoute une rentrée : elle créditera ton compte à sa date.</p>'}
+    <p class="b-note">Banque imaginaire, créée par toi pour visualiser.</p></main>`;
+  $('#b-h').addEventListener('click',()=>{ B.hide=!B.hide; save(); viewBank(); });
+  $('#b-a').addEventListener('click',()=>accountSheet()); $('#b-m').addEventListener('click',()=>moveSheet());
+  $$('[data-a]').forEach(b=>b.addEventListener('click',()=>accountSheet(b.dataset.a)));
+  $$('[data-m]').forEach(b=>b.addEventListener('click',()=>moveSheet(b.dataset.m)));
+  if(!hid){ bindBankChart(); countUp($('#b-n'), tot); }
+}
+let bankSeen=0; // le total ne se recompte que lorsqu'il a changé
+function countUp(el, to){
+  const from=bankSeen; bankSeen=to;
+  if (from===to || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const f=n=>eur(Math.floor(n)).replace(/,\d\d.*/,''), t0=performance.now();
+  const step=t=>{ if(!el.isConnected) return; const p=Math.min(1,Math.max(0,(t-t0)/1100)); el.textContent=f(from+(to-from)*(1-Math.pow(1-p,4))); if(p<1) requestAnimationFrame(step); };
+  el.textContent=f(from); requestAnimationFrame(step);
+}
+
+const bankPoints = () => Array.from({length:12},(_,i)=>{ const k=i===11?TODAY:monthEnd(i-11); return { k, v:totalAt(k) }; });
+function bankChart(){
+  const P=bankPoints(), hi=Math.max(...P.map(p=>p.v)); if(!hi || P[0].v===P[11].v) return '';
+  const lo=Math.min(...P.map(p=>p.v)), xy=P.map((p,i)=>[i/11*100, 92-(p.v-lo)/(hi-lo)*80]), line=xy.map(p=>p.map(n=>n.toFixed(2)).join(',')).join(' L');
+  const mon=k=>FR_MON[keyDate(k).getMonth()];
+  return `<figure class="b-chart"><figcaption id="b-tip">Évolution sur 12 mois</figcaption>
+    <div class="b-plot" id="b-plot" tabindex="0" role="img" aria-label="Évolution sur 12 mois, de ${eur(P[0].v,0)} à ${eur(P[11].v,0)}">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="bg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d2ad66" stop-opacity=".34"/><stop offset="1" stop-color="#d2ad66" stop-opacity="0"/></linearGradient></defs>
+      <path d="M${line} L100,100 L0,100Z" fill="url(#bg1)"/><path d="M${line}" fill="none" stroke="#d2ad66" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+    <i class="b-x" id="b-x" hidden></i><i class="b-dot" id="b-d" style="left:100%;top:${xy[11][1]}%"></i></div>
+    <div class="b-axis"><span>${mon(P[0].k)}</span><span>aujourd'hui</span></div></figure>`;
+}
+function bindBankChart(){
+  const plot=$('#b-plot'); if(!plot) return;
+  const P=bankPoints(), hi=Math.max(...P.map(p=>p.v)), lo=Math.min(...P.map(p=>p.v)); let cur=11;
+  const show=i=>{ cur=i; const p=P[i], y=92-(p.v-lo)/(hi-lo)*80; $('#b-d').style.cssText=`left:${i/11*100}%;top:${y}%`; $('#b-x').hidden=false; $('#b-x').style.left=i/11*100+'%';
+    $('#b-tip').innerHTML=`${i===11?"Aujourd'hui":shortDate(p.k)+' '+p.k.slice(0,4)} : <b>${eur(p.v,0)}</b>`; };
+  const off=()=>{ show(11); $('#b-x').hidden=true; $('#b-tip').textContent='Évolution sur 12 mois'; };
+  const at=e=>{ const r=plot.getBoundingClientRect(); show(Math.max(0,Math.min(11,Math.round((e.clientX-r.left)/r.width*11)))); };
+  plot.addEventListener('pointerdown',at); plot.addEventListener('pointermove',at);
+  ['pointerleave','pointercancel','blur'].forEach(n=>plot.addEventListener(n,off));
+  plot.addEventListener('keydown',e=>{ const d={ArrowLeft:-1,ArrowRight:1}[e.key]; if(d){ e.preventDefault(); show(Math.max(0,Math.min(11,cur+d))); } });
+}
+
+function bankSetup(){
+  const names=['Compte courant','Livret A','LDDS','Assurance vie'], ph=['25 000','22 950','12 000','150 000'];
+  app.innerHTML=`${header()}<main class="page bank fade-in"><h1 class="page-t" style="margin-bottom:12px">Ma banque</h1>
+    <p class="empty">Écris les montants que tu veux voir sur tes comptes. Tout est imaginaire et modifiable à tout moment.</p>
+    ${names.map((n,i)=>eurField('s-'+i,n,0,ph[i])).join('')}
+    <h2 class="page-h">Chaque mois, je reçois</h2>${eurField('s-m','Montant',0,'20 000')}
+    <label class="field"><span class="lbl">Le jour du mois</span><input type="number" id="s-d" min="1" max="31" value="5" inputmode="numeric"></label>
+    <button class="btn btn-gold btn-block btn-main" id="s-ok" style="margin-top:28px">Ouvrir ma banque</button></main>`;
+  bindMoney(app);
+  $('#s-ok').addEventListener('click',()=>{
+    const v=names.map((_,i)=>parseEur($('#s-'+i).value)), inc=parseEur($('#s-m').value);
+    if(!inc && !v.some(Boolean)){ toast('Écris au moins un montant'); $('#s-0').focus(); return; }
+    const accounts=names.map((name,i)=>({ id:uid(), name, amount:v[i] })).filter((a,i)=>!i||a.amount);
+    S.bank={ hide:false, accounts, moves: inc?[{ id:uid(), label:'Mes revenus', amount:inc, every:'month', day:dayOf($('#s-d').value), acc:accounts[0].id, since:addDays(TODAY,-1) }]:[] };
+    save(); haptic(); window.scrollTo(0,0); viewBank();
+  });
+}
+const dayOf = v => Math.min(31, Math.max(1, parseInt(v,10)||1));
+
+function accountSheet(id){
+  const a=S.bank.accounts.find(x=>x.id===id);
+  openSheet(`<h2 class="pl-h2">${a?esc(a.name):'Nouveau compte'}</h2>
+    ${a?'':`<div class="chips" style="margin-top:14px">${BANK_TYPES.map(t=>`<button class="chip" data-t="${t}">${t}</button>`).join('')}</div>`}
+    <label class="field"><span class="lbl">Nom</span><input type="text" id="a-n" maxlength="40" value="${esc(a?a.name:'')}" placeholder="Livret A"></label>
+    ${eurField('a-v',"Solde aujourd'hui",a?Math.round(balance(a)*100)/100:0,'10 000')}
+    <button class="btn btn-gold btn-block btn-main" id="a-ok" style="margin-top:24px">Enregistrer</button>
+    ${a&&S.bank.accounts.length>1?`<div class="center"><button class="pl-link" id="a-del">Supprimer ce compte${accMoves(a).length?' et ses rentrées':''}</button></div>`:''}`);
+  const r=$('#sheet-content'); bindMoney(r);
+  $$('[data-t]',r).forEach(b=>b.addEventListener('click',()=>{ $('#a-n').value=b.dataset.t; $$('[data-t]',r).forEach(x=>x.classList.toggle('on',x===b)); $('#a-v').focus(); }));
+  $('#a-ok').addEventListener('click',()=>{ const name=$('#a-n').value.trim(), v=parseEur($('#a-v').value);
+    if(!name){ toast('Donne un nom à ce compte'); $('#a-n').focus(); return; }
+    if(a){ a.name=name; if(Math.abs(v-balance(a))>=.005) setBalance(a,v); } else S.bank.accounts.push({ id:uid(), name, amount:v });
+    save(); haptic(); closeSheet(); viewBank(); });
+  if($('#a-del')) bindDelete($('#a-del'),()=>{ S.bank.moves=S.bank.moves.filter(m=>m.acc!==id); S.bank.accounts=S.bank.accounts.filter(x=>x!==a); save(); closeSheet(); viewBank(); });
+}
+
+function moveSheet(id){
+  const B=S.bank, m=B.moves.find(x=>x.id===id); let every=m?m.every:'month';
+  openSheet(`<h2 class="pl-h2">${m?'Modifier la rentrée':"Une rentrée d'argent"}</h2>
+    <label class="field"><span class="lbl">D'où vient-elle</span><input type="text" id="m-l" maxlength="60" value="${esc(m?m.label:'')}" placeholder="Vente de formation"></label>
+    ${eurField('m-v','Montant',m?m.amount:0,'5 000')}
+    <div class="chips" style="margin-top:18px"><button class="chip" data-e="month">Chaque mois</button><button class="chip" data-e="once">Une seule fois</button></div>
+    <label class="field" id="m-day"><span class="lbl">Le jour du mois</span><input type="number" id="m-d" min="1" max="31" inputmode="numeric" value="${m&&m.day||keyDate(TODAY).getDate()}"></label>
+    <label class="field" id="m-date"><span class="lbl">Date</span><input type="date" id="m-k" value="${m&&m.date||TODAY}"></label>
+    <label class="field"><span class="lbl">Sur le compte</span><select id="m-a">${B.accounts.map(a=>`<option value="${a.id}" ${m&&m.acc===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
+    <button class="btn btn-gold btn-block btn-main" id="m-ok" style="margin-top:24px">Enregistrer</button>
+    ${m?'<div class="center"><button class="pl-link" id="m-del">Supprimer cette rentrée</button></div>':''}`);
+  const r=$('#sheet-content'); bindMoney(r);
+  const paint=()=>{ $$('[data-e]',r).forEach(b=>{ b.classList.toggle('on',b.dataset.e===every); b.setAttribute('aria-pressed',b.dataset.e===every); }); $('#m-day').hidden=every!=='month'; $('#m-date').hidden=every==='month'; }; paint();
+  $$('[data-e]',r).forEach(b=>b.addEventListener('click',()=>{ every=b.dataset.e; paint(); }));
+  // une rentrée mensuelle modifiée ou retirée ne reprend jamais ce qu'elle a déjà versé
+  const settle=()=>{ if(m.every==='month'){ const a=B.accounts.find(x=>x.id===m.acc); a.amount+=credited(m); m.since=TODAY; } };
+  $('#m-ok').addEventListener('click',()=>{
+    const v={ label:$('#m-l').value.trim()||"Rentrée d'argent", amount:parseEur($('#m-v').value), every, day:dayOf($('#m-d').value), date:$('#m-k').value||TODAY, acc:$('#m-a').value };
+    if(!v.amount){ toast('Écris un montant'); $('#m-v').focus(); return; }
+    if(m){ const was=m.every, paid=was==='month'&&credited(m)>0; settle(); if(every!==was) m.since=every==='month'?addDays(TODAY,-1):''; else if(was==='month'&&!paid&&m.day!==v.day) m.since=addDays(TODAY,-1); else if(was==='once'&&(m.date!==v.date||m.acc!==v.acc)) m.since=''; Object.assign(m,v); }
+    else B.moves.push({ id:uid(), ...v, since: every==='month'?addDays(TODAY,-1):'' });
+    const nx=occurs(v,TODAY,addDays(TODAY,366))[0], now=occurs(v,addDays(TODAY,-1),TODAY).length||(every==='once'&&v.date<=TODAY);
+    save(); haptic(); closeSheet(); viewBank(); toast(m?'Modifié':now?`+${eur(v.amount,0)} sur ton compte`:nx?`Arrive le ${shortDate(nx)}`:'Enregistré');
+  });
+  if(m) bindDelete($('#m-del'),()=>{ settle(); B.moves=B.moves.filter(x=>x!==m); save(); closeSheet(); viewBank(); });
 }
 
 /* -------------------------------------------------- MENU ET BIBLIOTHÈQUE */
@@ -1258,6 +1418,7 @@ function render(){
     case '/':             viewHome(); break;
     case '/intention':    viewIntention(); break;
     case '/chemin':       viewChemin(); break;
+    case '/banque':       viewBank(); break;
     case '/plus':         viewPlus(); break;
     case '/compte':       viewCompte(); break;
     case '/desires':      viewDesires(); break;
@@ -1267,9 +1428,9 @@ function render(){
     case '/progress':     viewProgress(); break;
     default:              viewHome();
   }
-  const tab = '/'+(seg1||'');
-  document.body.classList.toggle('on-night', tab==='/');
-  $('meta[name=theme-color]').content = tab==='/' ? '#1d1914' : '#faf7f2';
+  const tab = '/'+(seg1||''), night = ['/','/banque'].includes(tab);
+  document.body.classList.toggle('on-night', night);
+  $('meta[name=theme-color]').content = night ? '#1d1914' : '#faf7f2';
   $$('#nav a').forEach(a=>{ const on=a.dataset.tab===tab; a.classList.toggle('active',on); on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'); });
 }
 
