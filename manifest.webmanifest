@@ -1,7 +1,7 @@
 {
   "name": "Manifestation",
   "short_name": "Manifest",
-  "description": "Une seule intention. Cinq minutes par jour. Vingt et un jours.",
+  "description": "Une seule intention. 5 minutes par jour. 21 jours.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

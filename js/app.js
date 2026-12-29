@@ -348,7 +348,7 @@ function ritualEvening(){
   };
   const fin = () => {
     const last=doneKeys(c).length>=LEN, p=proofsOf(c).length;
-    const b=scene(`<div class="moon">☾</div><h2 class="pl-h2">${last?'Vingt et un jours':'Belle nuit'}</h2>
+    const b=scene(`<div class="moon">☾</div><h2 class="pl-h2">${last?'21 jours':'Belle nuit'}</h2>
       <p class="pl-lead">${last?'Te voilà au bout du cercle. Ton livre des preuves est prêt.':rot(PARCOURS.release,T.n)}</p>
       ${p&&!last?`<p class="pl-help">${p} preuve${p>1?'s':''} dans ton livre</p>`:''}
       <button class="btn btn-gold btn-block btn-main" data-end>${last?'Ouvrir mon livre':'Terminer'}</button>`,N,N);
@@ -382,7 +382,7 @@ function tuto(from=0){
   const go = n => {
     if (n===0) {
       const b=scene(`<div class="tuto-mark">${LOGO(1)}</div><h1 class="pl-title">Manifestation</h1>
-        <p class="pl-lead">Une seule intention.<br>Cinq minutes par jour.<br>Vingt et un jours pour la rendre réelle dans ta vie.</p>
+        <p class="pl-lead">Une seule intention.<br>5 minutes par jour.<br>21 jours pour la rendre réelle dans ta vie.</p>
         <button class="btn btn-gold btn-block btn-main" data-n>Commencer</button>`,0,N);
       $('[data-n]',b).addEventListener('click',()=>go(1));
     }
@@ -477,6 +477,7 @@ const monthEnd = i => { const d=new Date(); return dateKey(new Date(d.getFullYea
 
 // dates d'une rentrée dans ]from, to]
 function occurs(m, from, to){
+  if (m.start && addDays(m.start,-1)>from) from=addDays(m.start,-1); // une rentrée mensuelle n'existe pas avant sa création
   if (m.every!=='month') return m.date>from && m.date<=to ? [m.date] : [];
   const out=[], a=keyDate(from), b=keyDate(to);
   for (let d=new Date(a.getFullYear(),a.getMonth(),1); d<=b; d.setMonth(d.getMonth()+1)) {
@@ -489,10 +490,7 @@ const credited = m => m.amount*occurs(m, m.since||'0000-01-01', TODAY).length;
 const accMoves = a => S.bank.moves.filter(m=>m.acc===a.id);
 const balance  = a => a.amount + accMoves(a).reduce((t,m)=>t+credited(m),0);
 const bankTotal = () => S.bank.accounts.reduce((t,a)=>t+balance(a),0);
-// passé reconstitué pour la courbe : ramené à l'échelle du solde s'il ne peut pas porter 12 mois de rentrées
-const totalAt = k => S.bank.accounts.reduce((t,a)=>{
-  const sum=from=>accMoves(a).reduce((s,m)=>s+m.amount*occurs(m,from,TODAY).length,0), b=balance(a), all=sum(monthEnd(-11));
-  return t + b - sum(k)*(all>b*.85 ? b*.85/all : 1); },0);
+const totalAt = k => S.bank.accounts.reduce((t,a)=>t+Math.max(0, balance(a)-accMoves(a).reduce((s,m)=>s+m.amount*occurs(m,k,TODAY).length,0)),0);
 const bankFlow = (from,to) => S.bank.moves.flatMap(m=>occurs(m,from,to).map(k=>({k,m}))).sort((x,y)=>x.k<y.k?-1:1);
 // fige un nouveau solde : ce qui est déjà tombé est compris dedans
 function setBalance(a, v){ a.amount=v; accMoves(a).forEach(m=>{ if(m.every==='month') m.since=TODAY; else if(m.date<=TODAY) m.since=m.date; else m.since=''; }); }
@@ -504,8 +502,12 @@ function bindDelete(b, f){ let armed; b.addEventListener('click',()=>{ if(armed)
 
 function viewBank(){
   if (!S.bank) return bankSetup();
+  if (!S.bank.opened) { // banques créées avant l'ajout de la date d'ouverture
+    const d=S.bank.moves.filter(m=>m.every==='month'&&m.since).map(m=>addDays(m.since,1)).sort()[0];
+    S.bank.opened = d&&d<TODAY ? d : TODAY; S.bank.moves.forEach(m=>{ if(m.every==='month') m.start=S.bank.opened; }); save();
+  }
   const B=S.bank, tot=bankTotal(), hid=B.hide, m=(n,d)=>hid?'••••••':eur(n,d);
-  const done=bankFlow(monthEnd(-4),TODAY).reverse(), next=bankFlow(TODAY,addDays(TODAY,31)), month=bankFlow(monthEnd(-1),TODAY).reduce((t,x)=>t+x.m.amount,0);
+  const done=bankFlow(addDays(TODAY,-366),TODAY).reverse(), next=bankFlow(TODAY,addDays(TODAY,31)), month=bankFlow(monthEnd(-1),TODAY).reduce((t,x)=>t+x.m.amount,0);
   const [main,...rest]=B.accounts, whole=hid?'••••••':eur(tot).replace(/,\d\d/,''), cents=hid?'':eur(tot).match(/,\d\d/)[0];
   const row=(x,soon)=>`<button class="b-row" data-m="${x.m.id}"><span><b>${esc(x.m.label)}</b><small>${x.k===TODAY?"Aujourd'hui":shortDate(x.k)} · ${esc(B.accounts.find(a=>a.id===x.m.acc).name)}</small></span><em class="${soon?'soon':'in'}">${hid?'••••':'+'+eur(x.m.amount)}</em></button>`;
   app.innerHTML=`${header()}<main class="page bank fade-in">
@@ -519,7 +521,7 @@ function viewBank(){
     <button class="pl-link b-add" id="b-a">Ajouter un compte</button>
     <button class="btn btn-gold btn-block btn-main" id="b-m">Ajouter une rentrée d'argent</button>
     ${next.length?`<h2 class="page-h">À venir</h2><div class="b-list">${next.slice(0,6).map(x=>row(x,1)).join('')}</div>`:''}
-    <h2 class="page-h">Dernières rentrées</h2>${done.length?`<div class="b-list">${done.slice(0,10).map(x=>row(x)).join('')}</div>`:'<p class="empty">Ajoute une rentrée : elle créditera ton compte à sa date.</p>'}
+    <h2 class="page-h">Dernières rentrées</h2>${done.length?`<div class="b-list">${done.slice(0,10).map(x=>row(x)).join('')}</div>`:'<p class="empty">Ajoute une rentrée : elle s\'affichera ici à sa date.</p>'}
     <p class="b-note">Banque imaginaire, créée par toi pour visualiser.</p></main>`;
   $('#b-h').addEventListener('click',()=>{ B.hide=!B.hide; save(); viewBank(); });
   $('#b-a').addEventListener('click',()=>accountSheet()); $('#b-m').addEventListener('click',()=>moveSheet());
@@ -536,28 +538,29 @@ function countUp(el, to){
   el.textContent=f(from); requestAnimationFrame(step);
 }
 
-const bankPoints = () => Array.from({length:12},(_,i)=>{ const k=i===11?TODAY:monthEnd(i-11); return { k, v:totalAt(k) }; });
+// de l'ouverture à aujourd'hui (12 mois au plus)
+const bankPoints = () => { const y=addDays(TODAY,-365), from=S.bank.opened>y?S.bank.opened:y, days=Math.round((keyDate(TODAY)-keyDate(from))/864e5), n=Math.min(days,60);
+  return n<1?[]:Array.from({length:n+1},(_,i)=>{ const k=addDays(from,Math.round(days*i/n)); return { k, v:totalAt(k) }; }); };
 function bankChart(){
-  const P=bankPoints(), hi=Math.max(...P.map(p=>p.v)); if(!hi || P[0].v===P[11].v) return '';
-  const lo=Math.min(...P.map(p=>p.v)), xy=P.map((p,i)=>[i/11*100, 92-(p.v-lo)/(hi-lo)*80]), line=xy.map(p=>p.map(n=>n.toFixed(2)).join(',')).join(' L');
-  const mon=k=>FR_MON[keyDate(k).getMonth()];
-  return `<figure class="b-chart"><figcaption id="b-tip">Évolution sur 12 mois</figcaption>
-    <div class="b-plot" id="b-plot" tabindex="0" role="img" aria-label="Évolution sur 12 mois, de ${eur(P[0].v,0)} à ${eur(P[11].v,0)}">
+  const P=bankPoints(), N=P.length-1, hi=Math.max(...P.map(p=>p.v)); if(N<1 || P.every(p=>p.v===P[0].v)) return '';
+  const lo=Math.min(...P.map(p=>p.v)), xy=P.map((p,i)=>[i/N*100, 92-(p.v-lo)/(hi-lo)*80]), line=xy.map(p=>p.map(n=>n.toFixed(2)).join(',')).join(' L');
+    return `<figure class="b-chart"><figcaption id="b-tip">Évolution de mon patrimoine</figcaption>
+    <div class="b-plot" id="b-plot" tabindex="0" role="img" aria-label="Évolution de mon patrimoine, de ${eur(P[0].v,0)} à ${eur(P[N].v,0)}">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="bg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d2ad66" stop-opacity=".34"/><stop offset="1" stop-color="#d2ad66" stop-opacity="0"/></linearGradient></defs>
       <path d="M${line} L100,100 L0,100Z" fill="url(#bg1)"/><path d="M${line}" fill="none" stroke="#d2ad66" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
-    <i class="b-x" id="b-x" hidden></i><i class="b-dot" id="b-d" style="left:100%;top:${xy[11][1]}%"></i></div>
-    <div class="b-axis"><span>${mon(P[0].k)}</span><span>aujourd'hui</span></div></figure>`;
+    <i class="b-x" id="b-x" hidden></i><i class="b-dot" id="b-d" style="left:100%;top:${xy[N][1]}%"></i></div>
+    <div class="b-axis"><span>${shortDate(P[0].k)}</span><span>aujourd'hui</span></div></figure>`;
 }
 function bindBankChart(){
   const plot=$('#b-plot'); if(!plot) return;
-  const P=bankPoints(), hi=Math.max(...P.map(p=>p.v)), lo=Math.min(...P.map(p=>p.v)); let cur=11;
-  const show=i=>{ cur=i; const p=P[i], y=92-(p.v-lo)/(hi-lo)*80; $('#b-d').style.cssText=`left:${i/11*100}%;top:${y}%`; $('#b-x').hidden=false; $('#b-x').style.left=i/11*100+'%';
-    $('#b-tip').innerHTML=`${i===11?"Aujourd'hui":shortDate(p.k)+' '+p.k.slice(0,4)} : <b>${eur(p.v,0)}</b>`; };
-  const off=()=>{ show(11); $('#b-x').hidden=true; $('#b-tip').textContent='Évolution sur 12 mois'; };
-  const at=e=>{ const r=plot.getBoundingClientRect(); show(Math.max(0,Math.min(11,Math.round((e.clientX-r.left)/r.width*11)))); };
+  const P=bankPoints(), N=P.length-1, hi=Math.max(...P.map(p=>p.v)), lo=Math.min(...P.map(p=>p.v)); let cur=N;
+  const show=i=>{ cur=i; const p=P[i], y=92-(p.v-lo)/(hi-lo)*80; $('#b-d').style.cssText=`left:${i/N*100}%;top:${y}%`; $('#b-x').hidden=false; $('#b-x').style.left=i/N*100+'%';
+    $('#b-tip').innerHTML=`${i===N?"Aujourd'hui":shortDate(p.k)+' '+p.k.slice(0,4)} : <b>${eur(p.v,0)}</b>`; };
+  const off=()=>{ show(N); $('#b-x').hidden=true; $('#b-tip').textContent='Évolution de mon patrimoine'; };
+  const at=e=>{ const r=plot.getBoundingClientRect(); show(Math.max(0,Math.min(N,Math.round((e.clientX-r.left)/r.width*N)))); };
   plot.addEventListener('pointerdown',at); plot.addEventListener('pointermove',at);
   ['pointerleave','pointercancel','blur'].forEach(n=>plot.addEventListener(n,off));
-  plot.addEventListener('keydown',e=>{ const d={ArrowLeft:-1,ArrowRight:1}[e.key]; if(d){ e.preventDefault(); show(Math.max(0,Math.min(11,cur+d))); } });
+  plot.addEventListener('keydown',e=>{ const d={ArrowLeft:-1,ArrowRight:1}[e.key]; if(d){ e.preventDefault(); show(Math.max(0,Math.min(N,cur+d))); } });
 }
 
 function bankSetup(){
@@ -573,7 +576,7 @@ function bankSetup(){
     const v=names.map((_,i)=>parseEur($('#s-'+i).value)), inc=parseEur($('#s-m').value);
     if(!inc && !v.some(Boolean)){ toast('Écris au moins un montant'); $('#s-0').focus(); return; }
     const accounts=names.map((name,i)=>({ id:uid(), name, amount:v[i] })).filter((a,i)=>!i||a.amount);
-    S.bank={ hide:false, accounts, moves: inc?[{ id:uid(), label:'Mes revenus', amount:inc, every:'month', day:dayOf($('#s-d').value), acc:accounts[0].id, since:addDays(TODAY,-1) }]:[] };
+    S.bank={ hide:false, opened:TODAY, accounts, moves: inc?[{ id:uid(), label:'Mes revenus', amount:inc, every:'month', day:dayOf($('#s-d').value), acc:accounts[0].id, start:addDays(TODAY,1), since:TODAY }]:[] };
     save(); haptic(); window.scrollTo(0,0); viewBank();
   });
 }
@@ -615,8 +618,8 @@ function moveSheet(id){
   $('#m-ok').addEventListener('click',()=>{
     const v={ label:$('#m-l').value.trim()||"Rentrée d'argent", amount:parseEur($('#m-v').value), every, day:dayOf($('#m-d').value), date:$('#m-k').value||TODAY, acc:$('#m-a').value };
     if(!v.amount){ toast('Écris un montant'); $('#m-v').focus(); return; }
-    if(m){ const was=m.every, paid=was==='month'&&credited(m)>0; settle(); if(every!==was) m.since=every==='month'?addDays(TODAY,-1):''; else if(was==='month'&&!paid&&m.day!==v.day) m.since=addDays(TODAY,-1); else if(was==='once'&&(m.date!==v.date||m.acc!==v.acc)) m.since=''; Object.assign(m,v); }
-    else B.moves.push({ id:uid(), ...v, since: every==='month'?addDays(TODAY,-1):'' });
+    if(m){ const was=m.every, paid=was==='month'&&credited(m)>0; settle(); if(every!==was){ m.since=every==='month'?addDays(TODAY,-1):''; m.start=every==='month'?TODAY:''; } else if(was==='month'&&!paid&&m.day!==v.day){ m.since=addDays(TODAY,-1); m.start=TODAY; } else if(was==='once'&&(m.date!==v.date||m.acc!==v.acc)) m.since=''; Object.assign(m,v); }
+    else B.moves.push({ id:uid(), ...v, start: every==='month'?TODAY:'', since: every==='month'?addDays(TODAY,-1):'' });
     const nx=occurs(v,TODAY,addDays(TODAY,366))[0], now=occurs(v,addDays(TODAY,-1),TODAY).length||(every==='once'&&v.date<=TODAY);
     save(); haptic(); closeSheet(); viewBank(); toast(m?'Modifié':now?`+${eur(v.amount,0)} sur ton compte`:nx?`Arrive le ${shortDate(nx)}`:'Enregistré');
   });
@@ -664,13 +667,22 @@ function immerse(){
     </div>`;
   document.body.appendChild(el);
   const nav=$('#nav'); if(nav) nav.hidden=true;
-  const close=()=>{ el.remove(); if(nav) nav.hidden=false; };
+  // le cercle est mesuré sur le texte réel, pour toujours passer autour et jamais dessus
+  const fitRing=()=>{
+    const g=$('.imm-glyph',el), o=g.getBoundingClientRect(), R=document.createRange(); R.selectNodeContents($('.imm-inner',el));
+    const q=[...R.getClientRects()].filter(b=>b.width&&b.height); if(!q.length) return;
+    const top=Math.min(...q.map(b=>b.top)), bot=Math.max(...q.map(b=>b.bottom)), cx=o.left+o.width/2, cy=(top+bot)/2;
+    const rad=Math.max(...q.flatMap(b=>[b.left,b.right].flatMap(x=>[b.top,b.bottom].map(y=>Math.hypot(x-cx,y-cy)))));
+    g.style.setProperty('--cx',cx-o.left+'px'); g.style.setProperty('--cy',cy-o.top+'px'); g.style.setProperty('--w',(rad+34)/.21875+'px');
+  };
+  fitRing(); addEventListener('resize',fitRing); document.fonts?.ready.then(()=>el.isConnected&&fitRing());
+  const close=()=>{ removeEventListener('resize',fitRing); el.remove(); if(nav) nav.hidden=false; };
   el.querySelector('.imm-close').addEventListener('click', close);
   el.addEventListener('click', e=>{ if(e.target===el || e.target.classList.contains('imm-inner')) close(); });
   el.querySelectorAll('[data-sz]').forEach(b=> b.addEventListener('click', ()=>{
     S.visionScale = Math.min(1.8, Math.max(0.6, (+((S.visionScale||1).toFixed(2))) + (+b.dataset.sz)*0.1));
     save(); haptic();
-    el.querySelector('.imm-vision').style.setProperty('--vscale', vScale());
+    el.querySelector('.imm-vision').style.setProperty('--vscale', vScale()); fitRing();
   }));
   haptic();
 }

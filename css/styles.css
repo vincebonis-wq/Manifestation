@@ -586,7 +586,8 @@ input[type="range"]::-moz-range-thumb{ width:22px; height:22px; border-radius:50
 .pl-line { width:130px; height:2px; background:rgba(243,223,169,.2); border-radius:2px; margin:16px 0 8px; overflow:hidden; } .pl-line i { display:block; height:100%; width:0; background: var(--gold-2); transition: width 1s linear; }
 .pl-affirm { font-size: clamp(23px, 6.6vw, 29px); font-weight:300; line-height:1.42; margin:18px 0 34px; text-wrap:balance; white-space:pre-line; } .pl-affirm.small { font-size:20px; margin-bottom:28px; }
 .hold { width:158px; height:158px; border:0; border-radius:50%; background: radial-gradient(circle at 50% 40%, #2a241c, #14110d); position:relative; margin-bottom:22px; cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; transition: transform .5s var(--ease); }
-.hold svg { position:absolute; inset:-9px; transform:rotate(-90deg); } .hold circle { fill:none; stroke:rgba(243,223,169,.2); stroke-width:4; } .hold .fg { stroke: var(--gold-2); stroke-linecap:round; stroke-dasharray:100; stroke-dashoffset:100; transition: stroke-dashoffset .35s; }
+.hold { display:grid; place-items:center; padding:0; color:inherit; }
+.hold svg { position:absolute; left:-9px; top:-9px; width:calc(100% + 18px); height:calc(100% + 18px); transform:rotate(-90deg); } .hold circle { fill:none; stroke:rgba(243,223,169,.2); stroke-width:4; } .hold .fg { stroke: var(--gold-2); stroke-linecap:round; stroke-dasharray:100; stroke-dashoffset:100; transition: stroke-dashoffset .35s; }
 .hold.go { transform:scale(.95); } .hold.go .fg { stroke-dashoffset:0; transition: stroke-dashoffset 3.5s linear; } .hold.ok .fg { stroke-dashoffset:0; }
 .hold span { font-family: var(--title); font-size:25px; color: var(--gold-2); }
 [hidden] { display:none !important; }
@@ -625,7 +626,7 @@ input[type="range"]::-moz-range-thumb{ width:22px; height:22px; border-radius:50
 .big-n { background:linear-gradient(180deg,#f3dfa9,#c5a059); -webkit-background-clip:text; background-clip:text; color:transparent; font-weight:700; }
 .tuto-mark img { width:250px; max-width:72vw; height:auto; margin:-18px 0 -10px; }
 .gate-mark img { width:150px; height:auto; }
-.imm-glyph img { position:absolute; left:50%; top:50%; transform:translate(-49.4%,-50.2%); width:max(150vw,820px); max-width:none; height:auto; -webkit-mask: radial-gradient(circle closest-side at 49.4% 50.2%, transparent 45.5%, #000 47.5%, #000 70%, transparent); mask: radial-gradient(circle closest-side at 49.4% 50.2%, transparent 45.5%, #000 47.5%, #000 70%, transparent); }
+.imm-glyph img { position:absolute; left:var(--cx,50%); top:var(--cy,50%); transform:translate(-49.4%,-50.2%); width:var(--w,1600px); transition:width .4s var(--ease); max-width:none; height:auto; -webkit-mask: radial-gradient(circle closest-side at 49.4% 50.2%, transparent 45.5%, #000 47.5%, #000 70%, transparent); mask: radial-gradient(circle closest-side at 49.4% 50.2%, transparent 45.5%, #000 47.5%, #000 70%, transparent); }
 #gate { color: var(--text); background: var(--dust), var(--night); }
 #immersion { color: var(--text); background: var(--dust), var(--night); }
 #immersion .imm-glyph { opacity:.38; overflow:hidden; animation:none; }
